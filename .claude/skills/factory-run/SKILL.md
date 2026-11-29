@@ -101,6 +101,9 @@ For each `worker_done` or `escalation`:
 3. After a merge (`🎉`): `factory dispatch` already removes the clean workspaces of cards in done (it reports `🧹 removed workspace`) and the merged branches; run `factory cleanup` only to see what is left.
 4. `factory status --json`: an `inFlight` claim with `stale: true` (older than 3 hours) gets checked
    with `orca orchestration worker-show`; a settled or unknown worker never finished: `factory reclaim`.
+   One with `undispatched: true` (a coordinator claim with no dispatch after 2 minutes: a step died
+   between `worker-start` and recording it) gets looked up in `orca orchestration worker-list`: found,
+   `factory dispatched <id> --as <worker> --dispatch <d>`; not found, `factory release <id>` (`--lens <lens>` for a reviewer).
 
 Then go back to §2: `factory dispatch` releases the finished workers' terminals, stops the ones
 whose round ended, and starts what comes next.

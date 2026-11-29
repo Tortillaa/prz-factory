@@ -164,6 +164,12 @@ test('CLI: an idea goes to spec as free text, plan and status know the new lanes
   const status = json(cli('status'));
   assert.deepEqual(status.inFlight.map((f) => [f.id, f.column, f.worker]), [[1, 'spec', 'spec-1']]);
   assert.deepEqual([status.approvals, status.panels, status.counts.spec], [[], [], 1]);
+  const text = () => spawnSync(process.execPath, [CLI, 'status'], { cwd: dir, encoding: 'utf8', env }).stdout;
+  assert.doesNotMatch(text(), /no dispatch recorded/);
+  const saved = JSON.parse(fs.readFileSync(env.FACTORY_BOARD, 'utf8'));
+  saved.cards[0].claimedAt = new Date(Date.now() - 5 * 60_000).toISOString();
+  fs.writeFileSync(env.FACTORY_BOARD, JSON.stringify(saved));
+  assert.match(text(), /#1 spec spec-1 5min ⚠️ no dispatch recorded/);
   assert.match(json(cli('spec', '1', '--lane', 'spec', '--as', 'spec-1')).spec, /factory-spec/);
   assert.match(json(cli('claim', '1', '--lens', 'qa', '--as', 'r')).error, /reviewers work on cards in review/);
 });

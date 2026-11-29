@@ -93,6 +93,30 @@ test('spec names the worker, the card, the skill and the fallbacks', () => {
   assert.match(run.spec(card, 'spec', 'spec-1', ROOT), /factory start 1 --lane spec --as spec-1[\s\S]*to ready, or to blocked/);
 });
 
+test('status flags a coordinator claim left without a dispatch, never a person\'s', () => {
+  const b = { version: 1, nextId: 46, cards: [] };
+  const mk = (who, lens = null) => {
+    const card = store.addCard(b, { title: 'card', body: GOOD_BODY });
+    store.moveCard(b, card.id, lens ? 'review' : 'building', null, { force: true });
+    if (lens) store.claimLens(b, card.id, lens, who(card.id)); else store.claimCard(b, card.id, who(card.id));
+    return card;
+  };
+  const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
+  const lost = mk(() => 'review-qa-46-r3', 'qa');
+  lost.panel.lenses.qa.claimedAt = ago(5);
+  const sent = mk((id) => `build-${id}`);
+  sent.claimedAt = ago(5);
+  sent.run.dispatch = 'd1';
+  const fresh = mk((id) => `build-${id}`);
+  fresh.claimedAt = ago(1);
+  const mine = mk(() => 'user');
+  mine.claimedAt = ago(5);
+  const s = run.status(b, config, ROOT);
+  assert.deepEqual(s.inFlight.map((f) => [f.worker, f.undispatched]), [
+    ['review-qa-46-r3', true], ['build-47', undefined], ['build-48', undefined], ['user', undefined],
+  ]);
+});
+
 test('status reports in-flight age, stale claims, approvals, needs-you, blockers and idleness', () => {
   const b = board([
     { column: 'building', assignee: 'build-1' },

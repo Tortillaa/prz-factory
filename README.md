@@ -1,34 +1,21 @@
-<p align="center">
-  <img src=".github/assets/banner.svg" alt="prz-factory — de una idea a main, con un equipo de agentes que redacta, construye, revisa y mergea" width="100%">
-</p>
+# prz-factory
 
-<p align="center">
-  <a href="https://github.com/Tortillaa/prz-factory/actions/workflows/test.yml"><img src="https://github.com/Tortillaa/prz-factory/actions/workflows/test.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-E8A33D?style=flat-square&labelColor=16130F" alt="Licencia MIT"></a>
-  <img src="https://img.shields.io/badge/node-%E2%89%A5%2022-E8A33D?style=flat-square&labelColor=16130F" alt="Node ≥ 22">
-  <img src="https://img.shields.io/badge/dependencias-0-E8A33D?style=flat-square&labelColor=16130F" alt="0 dependencias">
-</p>
+Una fábrica de software para agentes de código: escribes una idea y un equipo de agentes la redacta, la construye, la revisa y la mergea.
 
-<p align="center"><b>Una fábrica de software para agentes de código.</b><br>Escribes una idea; un equipo de agentes la redacta, la construye, la revisa y la mergea.</p>
-
-<p align="center">
-  <a href="#cómo-funciona">Cómo funciona</a> ·
-  <a href="#inicio-rápido">Inicio rápido</a> ·
-  <a href="#uso-diario">Uso diario</a> ·
-  <a href="#reglas-para-los-agentes">Reglas</a> ·
-  <a href="#desarrollo">Desarrollo</a>
-</p>
+[![CI](https://github.com/Tortillaa/prz-factory/actions/workflows/test.yml/badge.svg)](https://github.com/Tortillaa/prz-factory/actions/workflows/test.yml)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-lightgrey)](LICENSE)
+![Node ≥ 22](https://img.shields.io/badge/node-%E2%89%A5%2022-lightgrey)
+![0 dependencias](https://img.shields.io/badge/dependencias-0-lightgrey)
 
 ## En 30 segundos
 
 Los agentes de código ya escriben buen código. Lo que falta para dejarlos trabajar solos es todo lo de alrededor: saber exactamente qué hay que hacer, que alguien revise con criterio, que nada llegue a `main` sin pasar los tests y que una persona decida lo que importa.
 
-prz-factory pone eso en código. Un tablero kanban local reparte cada tarjeta entre agentes con un solo rol cada uno, y un merge gate decide qué llega a `main`: lo pequeño entra solo; lo que toca el negocio te espera con una explicación y un comando para aprobar. Corre dentro de [Orca](https://www.onorca.dev/), que da a cada agente su propio git worktree, y funciona con Claude Code y con Grok.
+prz-factory pone eso en código. Un tablero local (un archivo JSON que solo cambia el CLI) reparte cada tarjeta entre agentes con un solo rol cada uno, y un merge gate decide qué llega a `main`: lo pequeño entra solo; lo que toca el negocio te espera con una explicación y un comando para aprobar. Corre dentro de [Orca](https://www.onorca.dev/), que da a cada agente su propio git worktree, y funciona con Claude Code y con Grok.
 
 ## Cómo funciona
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#F6E7C1", "primaryTextColor": "#16130F", "primaryBorderColor": "#B36A12", "lineColor": "#E8A33D", "secondaryColor": "#E8A33D", "tertiaryColor": "#FBF3E1", "fontFamily": "ui-sans-serif, Segoe UI, Helvetica, Arial"}}}%%
 flowchart LR
   idea([Idea]) --> spec[Spec Writer]
   spec --> build[Builder]
@@ -95,7 +82,7 @@ A partir de aquí, `factory` es `node .prz-factory/bin/factory.mjs`. Para teclea
 | Poner la fábrica a trabajar | `/factory-run` en una sesión de Claude Code dentro de Orca |
 | Ver qué pasa | `factory status` |
 | Aprobar un merge que te espera | `factory merge <id> --sha <sha> --human` |
-| Contestar una pregunta de un agente | un comentario en la tarjeta, y arrástrala de vuelta a su columna |
+| Contestar una pregunta de un agente | un comentario en la tarjeta (`factory comment`) y devuélvela a su columna (`factory move`) |
 | Ver cuánto ha costado | `factory report`: workers y minutos por rol, modelo y tarjeta |
 | Parar | pide "stop" al coordinador |
 | Limpiar worktrees y ramas de tarjetas terminadas | `factory cleanup --apply` |
@@ -127,7 +114,7 @@ El clon va dentro del proyecto para que el guard `delete-outside` deje borrarlo.
 |---|---|
 | `.prz-factory/` | El CLI, los guards y las skills |
 | `.claude/skills/` | Las skills que leen los agentes (Claude Code y Grok) |
-| `.claude/hooks/` y `.claude/settings.json` | Los guards de seguridad |
+| `.claude/hooks/` y `.claude/settings.json` | Los guards de seguridad y la memoria de sesión |
 | `factory.config.json` | La configuración del proyecto |
 
 ### Configurar
@@ -141,7 +128,7 @@ Es lo que hace la skill `factory-onboard`, paso a paso:
 
 ### Quitar
 
-Borra `.prz-factory/`, las carpetas de `.claude/skills/` que tienen un archivo `.factory-managed`, `.claude/hooks/factory-guard.mjs`, las entradas de `factory-guard` en `.claude/settings.json`, el bloque `prz-factory` de `CLAUDE.md` y `factory.config.json`.
+Borra `.prz-factory/`, las carpetas de `.claude/skills/` que tienen un archivo `.factory-managed`, `.claude/hooks/factory-guard.mjs`, `.claude/hooks/factory-memory.mjs`, `.claude/hooks/rsc/`, las entradas de `factory-guard` y `factory-memory` en `.claude/settings.json`, el bloque `prz-factory` de `CLAUDE.md` y `factory.config.json`.
 
 ## Reglas para los agentes
 
@@ -238,9 +225,4 @@ Los cambios llegan a `main` por pull request; CI ejecuta `npm test` en Linux, ma
 
 ## Licencia y créditos
 
-[MIT](LICENSE). Inspirada en [super-board](https://github.com/EricTechPro/super-board) (MIT), con tablero propio en un archivo local en lugar de GitHub Projects y merges locales por fast-forward. Incluye sin modificar [ponytail](https://github.com/DietrichGebert/ponytail) (MIT) y [unslop](https://github.com/heydamir/unslop), de Damir Sokolovsky ([@heydamir](https://x.com/heydamir)) (CC BY 4.0), cada una con su licencia.
-
-<br>
-<p align="center">
-  <sub>Hecho a fuego lento por <a href="https://github.com/Tortillaa">Tortillaa</a></sub>
-</p>
+[MIT](LICENSE). Inspirada en [super-board](https://github.com/EricTechPro/super-board) (MIT), con tablero propio en un archivo local en lugar de GitHub Projects y merges locales por fast-forward. Incluye sin modificar [ponytail](https://github.com/DietrichGebert/ponytail) (MIT) y [unslop](https://github.com/heydamir/unslop), de Damir Sokolovsky ([@heydamir](https://x.com/heydamir)) (CC BY 4.0), cada una con su licencia, y la memoria de sesión de [RSC Harness](https://github.com/ericrisco/rsc-harness) (MIT), de Eric Risco.

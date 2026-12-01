@@ -116,6 +116,7 @@ Orca ([stablyai/orca](https://github.com/stablyai/orca), MIT) es un IDE de escri
 This project is worked by prz-factory: cards on a local board, one Orca worker per card and lane.
 Pipeline: spec (an idea) → ready → building → review (a panel, one reviewer per lens) → merge → done.
 Also backlog (parked), qa (`qa` cards) and blocked (waiting for a person).
+
 | When | Use | Never |
 |---|---|---|
 | Ask for a change | ask the IDE agent in the chat: `factory-intake` writes the card and creates it in ready (a loose idea: `factory add "<idea>" --column spec`) | Move a card to ready with lint errors |

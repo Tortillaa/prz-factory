@@ -53,3 +53,12 @@ test('compact and end remind the worklog only when docs/worklog/ exists', () => 
 test('broken JSON on stdin exits 0', () => {
   assert.equal(run(repo(), 'start', {}, '{nope').status, 0);
 });
+
+test('from a subfolder the store and the worklog belong to the project root', () => {
+  const dir = repo();
+  const sub = path.join(dir, 'lib');
+  fs.mkdirSync(path.join(dir, 'docs', 'worklog'), { recursive: true });
+  fs.mkdirSync(sub);
+  assert.match(run(sub, 'end').out.systemMessage, /docs\/worklog\//);
+  assert.ok(!fs.existsSync(path.join(sub, '.rsc')));
+});

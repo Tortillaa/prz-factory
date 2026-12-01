@@ -10,9 +10,11 @@ const WORKLOG = 'Antes de cerrar o compactar: escribe docs/worklog/<AAAA-MM-DD>-
 
 const git = (cwd, arg) => resolve(execFileSync('git', ['rev-parse', '--path-format=absolute', arg], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
 
-export async function memory(event, native, cwd = native.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd()) {
+export async function memory(event, native, here = native.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd()) {
   try {
-    if (git(cwd, '--git-dir') !== git(cwd, '--git-common-dir')) return {}; // a worktree: a worker or reviewer
+    if (git(here, '--git-dir') !== git(here, '--git-common-dir')) return {}; // a worktree: a worker or reviewer
+    // the project root, not the folder the session happens to be in: one store and one worklog per project
+    const cwd = git(here, '--show-toplevel');
     const { handleLifecycle } = await import('./rsc/session-memory-adapter.mjs');
     const output = { ...handleLifecycle({ target: 'claude', event, native, cwd }).output };
     if ((event === 'compact' || event === 'end') && existsSync(join(cwd, 'docs', 'worklog'))) {

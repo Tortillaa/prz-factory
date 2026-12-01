@@ -194,3 +194,14 @@ test('install wires session memory: wrapper, rsc/ and the seven events, keeping 
   }
   assert.ok(cmds.includes('my-stop.sh'));
 });
+
+test('install leaves alone a .claude/hooks/rsc folder that is not the factory one', () => {
+  const dir = tmpRepo();
+  const own = path.join(dir, '.claude', 'hooks', 'rsc');
+  fs.mkdirSync(own, { recursive: true });
+  fs.writeFileSync(path.join(own, 'mine.mjs'), 'x');
+  const report = install(dir);
+  assert.ok(fs.existsSync(path.join(own, 'mine.mjs')));
+  assert.ok(!fs.existsSync(path.join(own, 'session-memory-adapter.mjs')));
+  assert.match(report.hooks.skipped[0], /not managed by the factory/);
+});

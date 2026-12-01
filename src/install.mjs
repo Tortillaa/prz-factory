@@ -68,9 +68,14 @@ function installHooks(target, factoryRoot) {
   fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(path.join(factoryRoot, 'hooks', GUARD_FILE), path.join(dir, GUARD_FILE));
   fs.copyFileSync(path.join(factoryRoot, 'hooks', 'factory-memory.mjs'), path.join(dir, 'factory-memory.mjs'));
-  fs.rmSync(path.join(dir, 'rsc'), { recursive: true, force: true });
-  fs.cpSync(path.join(factoryRoot, 'hooks', 'rsc'), path.join(dir, 'rsc'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'rsc', MARKER), 'Managed by prz-factory: `factory install` overwrites this folder.\n');
+  // replace rsc/ only when it is ours: a folder of the same name without the marker belongs to the user
+  const rsc = path.join(dir, 'rsc');
+  const ownRsc = !fs.existsSync(rsc) || fs.existsSync(path.join(rsc, MARKER));
+  if (ownRsc) {
+    fs.rmSync(rsc, { recursive: true, force: true });
+    fs.cpSync(path.join(factoryRoot, 'hooks', 'rsc'), rsc, { recursive: true });
+    fs.writeFileSync(path.join(rsc, MARKER), 'Managed by prz-factory: `factory install` overwrites this folder.\n');
+  }
   const file = path.join(target, '.claude', 'settings.json');
   let settings = {};
   if (fs.existsSync(file)) {
@@ -81,7 +86,7 @@ function installHooks(target, factoryRoot) {
     }
   }
   fs.writeFileSync(file, JSON.stringify(mergeSettings(settings), null, 2) + '\n');
-  return { file, guard: path.join(dir, GUARD_FILE) };
+  return { file, guard: path.join(dir, GUARD_FILE), ...(ownRsc ? {} : { skipped: [`${rsc} exists and is not managed by the factory`] }) };
 }
 
 // Copies the runtime into <target>/.prz-factory, replacing an older copy. Skipped when installing the

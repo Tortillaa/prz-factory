@@ -3,3 +3,5 @@ node_modules/
 *.tmp
 # ajustes personales de Claude Code
 .claude/settings.local.json
+/board.json
+/board.json.lock/

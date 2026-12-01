@@ -93,6 +93,30 @@ test('spec names the worker, the card, the skill and the fallbacks', () => {
   assert.match(run.spec(card, 'spec', 'spec-1', ROOT), /factory start 1 --lane spec --as spec-1[\s\S]*to ready, or to blocked/);
 });
 
+test('status flags a coordinator claim left without a dispatch, never a person\'s', () => {
+  const b = { version: 1, nextId: 46, cards: [] };
+  const mk = (who, lens = null) => {
+    const card = store.addCard(b, { title: 'card', body: GOOD_BODY });
+    store.moveCard(b, card.id, lens ? 'review' : 'building', null, { force: true });
+    if (lens) store.claimLens(b, card.id, lens, who(card.id)); else store.claimCard(b, card.id, who(card.id));
+    return card;
+  };
+  const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
+  const lost = mk(() => 'review-qa-46-r3', 'qa');
+  lost.panel.lenses.qa.claimedAt = ago(5);
+  const sent = mk((id) => `build-${id}`);
+  sent.claimedAt = ago(5);
+  sent.run.dispatch = 'd1';
+  const fresh = mk((id) => `build-${id}`);
+  fresh.claimedAt = ago(1);
+  const mine = mk(() => 'user');
+  mine.claimedAt = ago(5);
+  const s = run.status(b, config, ROOT);
+  assert.deepEqual(s.inFlight.map((f) => [f.worker, f.undispatched]), [
+    ['review-qa-46-r3', true], ['build-47', undefined], ['build-48', undefined], ['user', undefined],
+  ]);
+});
+
 test('status reports in-flight age, stale claims, approvals, needs-you, blockers and idleness', () => {
   const b = board([
     { column: 'building', assignee: 'build-1' },
@@ -338,7 +362,7 @@ test('dispatch: starts what the plan says, stops orphans, releases finished work
     });
 
     const first = dispatch({ file, config: cfg, repoRoot: ROOT });
-    assert.deepEqual(first.events.filter((e) => e.kind !== 'served').map((e) => [e.kind, e.id, e.worker]), [['started', 2, 'review-qa-2'], ['started', 2, 'review-code-2'], ['started', 1, 'spec-1']]);
+    assert.deepEqual(first.events.map((e) => [e.kind, e.id, e.worker]), [['started', 2, 'review-qa-2'], ['started', 2, 'review-code-2'], ['started', 1, 'spec-1']]);
     const starts = calls().filter((c) => c.args[1] === 'worker-start');
     assert.deepEqual(starts[0].args.slice(starts[0].args.indexOf('--agent'), starts[0].args.indexOf('--agent') + 6), ['--agent', 'grok', '--model', 'grok-4.7', '--effort', 'high']);
     assert.match(starts[0].input, /review \(qa\) worker/, 'the spec goes in on stdin');
@@ -393,36 +417,19 @@ test('dispatch: starts what the plan says, stops orphans, releases finished work
   }
 });
 
-test('dispatch: opens the web board in an Orca terminal unless a live serve.json exists', async () => {
+test('dispatch: opens no terminal of its own, only workers', async () => {
   const { dispatch } = await import('../src/dispatch.mjs');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-served-'));
-  const file = path.join(dir, 'board.json');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-noterm-'));
   const log = path.join(dir, 'orca.log');
-  const creates = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l).args).filter((a) => a[1] === 'create') : []);
-  const prev = { orca: process.env.FACTORY_ORCA, log: process.env.FAKE_ORCA_LOG, fail: process.env.FAKE_ORCA_FAIL };
+  const prev = { orca: process.env.FACTORY_ORCA, log: process.env.FAKE_ORCA_LOG };
   process.env.FACTORY_ORCA = path.join(import.meta.dirname, 'fake-orca.mjs');
   process.env.FAKE_ORCA_LOG = log;
-  const step = () => dispatch({ file, config, repoRoot: ROOT }).events.filter((e) => e.kind === 'served');
   try {
-    assert.equal(step().length, 1);
-    const [args] = creates();
-    assert.equal(args[args.indexOf('--title') + 1], 'Tablero web');
-    assert.match(args[args.indexOf('--command') + 1], /serve$/);
-
-    fs.rmSync(log, { force: true });
-    fs.writeFileSync(path.join(dir, 'serve.json'), JSON.stringify({ port: 4747, pid: process.pid }));
-    assert.equal(step().length, 0);
-    assert.equal(creates().length, 0, 'a live serve gets no terminal');
-
-    fs.writeFileSync(path.join(dir, 'serve.json'), JSON.stringify({ port: 4747, pid: 2 ** 22 + 12345 }));
-    assert.equal(step().length, 1, 'a dead pid gets one');
-    assert.equal(creates().length, 1);
-
-    process.env.FAKE_ORCA_FAIL = 'create';
-    const [failed] = step();
-    assert.match(failed.note, /terminal create/);
+    dispatch({ file: path.join(dir, 'board.json'), config, repoRoot: ROOT });
+    const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l).args) : [];
+    assert.ok(!calls.some((a) => a[0] === 'terminal' && a[1] === 'create'), 'no terminal for a web board');
   } finally {
-    for (const [k, v] of [['FACTORY_ORCA', prev.orca], ['FAKE_ORCA_LOG', prev.log], ['FAKE_ORCA_FAIL', prev.fail]]) {
+    for (const [k, v] of [['FACTORY_ORCA', prev.orca], ['FAKE_ORCA_LOG', prev.log]]) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     }

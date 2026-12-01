@@ -13,7 +13,7 @@ export const MARKER = '.factory-managed';
 // The factory's own runtime, copied into every project so it needs nothing installed anywhere:
 // `node .prz-factory/bin/factory.mjs` works in the project and in each of its worktrees (it is committed).
 export const RUNTIME_DIR = '.prz-factory';
-const RUNTIME_PARTS = ['bin', 'src', 'public', 'hooks', 'skills', 'user-skills', 'orca-plugin', 'package.json'];
+const RUNTIME_PARTS = ['bin', 'src', 'hooks', 'skills', 'user-skills', 'package.json'];
 
 function samePath(a, b) {
   const norm = (p) => path.resolve(p).replace(/\\/g, '/').replace(/\/+$/, '');
@@ -30,6 +30,8 @@ export function listSkills(factoryRoot = FACTORY_ROOT, folder = 'skills') {
 }
 
 const GUARD_FILE = 'factory-guard.mjs';
+const memoryCmd = (event) => `node "$CLAUDE_PROJECT_DIR/.claude/hooks/factory-memory.mjs" ${event}`;
+const memory = (event, matcher) => ({ ...(matcher ? { matcher } : {}), hooks: [{ type: 'command', command: memoryCmd(event) }] });
 const guardCmd = (guard) => `node "$CLAUDE_PROJECT_DIR/.claude/hooks/${GUARD_FILE}" ${guard}`;
 
 // The factory's entries in .claude/settings.json. Anything whose command mentions factory-guard.mjs
@@ -40,9 +42,15 @@ export const HOOKS = {
     { matcher: 'Read|Grep|Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit', hooks: [{ type: 'command', command: guardCmd('secrets') }] },
     { matcher: 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell', hooks: [{ type: 'command', command: guardCmd('key-literals') }] },
   ],
-  SessionStart: [{ hooks: [{ type: 'command', command: `node "$CLAUDE_PROJECT_DIR/${RUNTIME_DIR}/bin/factory.mjs" cleanup --hint 2>/dev/null || factory cleanup --hint 2>/dev/null || true` }] }],
+  // Session memory (RSC Harness): the seven events of its Claude target.
+  UserPromptSubmit: [memory('request')],
+  PostToolUse: [memory('edit', 'Edit|Write|NotebookEdit'), memory('boundary', 'Bash')],
+  Stop: [memory('turn')],
+  PreCompact: [memory('compact')],
+  SessionEnd: [memory('end')],
+  SessionStart: [{ hooks: [{ type: 'command', command: `node "$CLAUDE_PROJECT_DIR/${RUNTIME_DIR}/bin/factory.mjs" cleanup --hint 2>/dev/null || factory cleanup --hint 2>/dev/null || true` }] }, memory('start')],
 };
-const isFactoryHook = (h) => /factory-guard\.mjs|factory cleanup|factory\.mjs" cleanup/.test(h.command || '');
+const isFactoryHook = (h) => /factory-guard\.mjs|factory-memory\.mjs|factory cleanup|factory\.mjs" cleanup/.test(h.command || '');
 
 export function mergeSettings(settings) {
   const out = { ...settings, hooks: { ...(settings.hooks || {}) } };
@@ -59,6 +67,15 @@ function installHooks(target, factoryRoot) {
   const dir = path.join(target, '.claude', 'hooks');
   fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(path.join(factoryRoot, 'hooks', GUARD_FILE), path.join(dir, GUARD_FILE));
+  fs.copyFileSync(path.join(factoryRoot, 'hooks', 'factory-memory.mjs'), path.join(dir, 'factory-memory.mjs'));
+  // replace rsc/ only when it is ours: a folder of the same name without the marker belongs to the user
+  const rsc = path.join(dir, 'rsc');
+  const ownRsc = !fs.existsSync(rsc) || fs.existsSync(path.join(rsc, MARKER));
+  if (ownRsc) {
+    fs.rmSync(rsc, { recursive: true, force: true });
+    fs.cpSync(path.join(factoryRoot, 'hooks', 'rsc'), rsc, { recursive: true });
+    fs.writeFileSync(path.join(rsc, MARKER), 'Managed by prz-factory: `factory install` overwrites this folder.\n');
+  }
   const file = path.join(target, '.claude', 'settings.json');
   let settings = {};
   if (fs.existsSync(file)) {
@@ -69,7 +86,7 @@ function installHooks(target, factoryRoot) {
     }
   }
   fs.writeFileSync(file, JSON.stringify(mergeSettings(settings), null, 2) + '\n');
-  return { file, guard: path.join(dir, GUARD_FILE) };
+  return { file, guard: path.join(dir, GUARD_FILE), ...(ownRsc ? {} : { skipped: [`${rsc} exists and is not managed by the factory`] }) };
 }
 
 // Copies the runtime into <target>/.prz-factory, replacing an older copy. Skipped when installing the

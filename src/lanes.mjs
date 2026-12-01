@@ -136,7 +136,7 @@ function screenEvidence({ file, card, cwd, config, text, screenshots, noScreensh
     throw new Error(`this card changes a screen (${list}): add a \`Design:\` line to the comment with the unslop passes you applied against the card's Direction, then hand off again`);
   }
   if (!screenshots.length && !(noScreenshot && noScreenshot.trim())) {
-    throw new Error(`this card changes a screen (${list}): render it and attach what you saw with --screenshot <png> (repeatable).\n  web page: orca tab create --url <url>, then orca screenshot --json (its "path")\n  Orca plugin: orca plugin dev load <copy>, then orca plugin shot <key> --panel <id> --out <png>\nIf nothing can render it here, hand off with --no-screenshot "<why>" and the reviewers will render it.`);
+    throw new Error(`this card changes a screen (${list}): render it and attach what you saw with --screenshot <png> (repeatable).\n  web page: orca tab create --url <url>, then orca screenshot --json (its "path")\nIf nothing can render it here, hand off with --no-screenshot "<why>" and the reviewers will render it.`);
   }
   const head = revParse(`refs/heads/${card.run.branch}`, cwd).slice(0, 7);
   const dir = path.join(path.dirname(file), 'evidence', String(card.id));

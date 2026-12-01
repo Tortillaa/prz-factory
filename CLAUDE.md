@@ -13,18 +13,16 @@ Node ≥ 22, sin dependencias ni paso de build (ESM puro, `.mjs`). No hay linter
 ```bash
 npm test                                   # node --test (test/*.test.mjs)
 node --test --test-name-pattern "claim" "test/*.test.mjs"   # un solo test por nombre
-npm run board                              # tablero en http://localhost:4747 (--port / FACTORY_PORT)
 factory --help                             # CLI (enlazado con npm link; si no, node bin/factory.mjs)
 node bin/factory.mjs install [destino]     # copia skills/ a <destino>/.claude/skills y crea factory.config.json
 node bin/factory.mjs doctor                # comprobaciones de entorno (sale con 1 si alguna falla)
 factory cleanup [--apply]                  # restos de tarjetas terminadas (por defecto solo lista)
 factory eval [caso] [--agent cmd]          # evals de skills con un agente real (ver Fase 6)
-cd orca-plugin && orca plugin test .       # tests del plugin de Orca
 ```
 
 El plan de trabajo está en `ROADMAP.md`, ordenado por fases. Marca allí cada punto al completarlo.
 
-`FACTORY_BOARD=<ruta>` apunta el CLI y el servidor a otro archivo de tablero; úsalo en pruebas manuales para no tocar el tablero real. `test/fixtures.mjs` tiene `GOOD_BODY`, un cuerpo que pasa el lint, para tests que necesitan mover tarjetas a Ready. Para comprobar la web visualmente, ábrela en el navegador de Orca (`orca tab create --url …`, `orca screenshot --page <id>`; guía en `orca skills get orca-cli --reference references/browser.md`).
+`FACTORY_BOARD=<ruta>` apunta el CLI a otro archivo de tablero; úsalo en pruebas manuales para no tocar el tablero real. `test/fixtures.mjs` tiene `GOOD_BODY`, un cuerpo que pasa el lint, para tests que necesitan mover tarjetas a Ready.
 
 ## Arquitectura del tablero
 
@@ -32,9 +30,7 @@ El plan de trabajo está en `ROADMAP.md`, ordenado por fases. Marca allí cada p
 - **Toda escritura pasa por `store.update(file, mutate)`**: lock exclusivo (un directorio `board.json.lock`, se considera obsoleto a los 10 s) más escritura atómica (tmp + rename). Si `mutate` lanza un error, el archivo no cambia. Ni los agentes ni el código nuevo deben escribir el JSON directamente.
 - **Reglas del tablero en `store.mjs`, no en los clientes**: entrar en Ready exige pasar `lintCard` sin errores, y salir de Ready hacia building/qa/review/done exige que todo `blockedBy` esté en Done. `force` salta ambas comprobaciones y solo lo usa el usuario. El orden dentro de una columna es el orden de `board.cards` (`moveCard(..., { before })` reordena). `route(card)` decide el siguiente lane: `qa` si la tarjeta lleva ese label y `building` en otro caso. `readyQueue` es la cola de trabajo. `load()` rellena los campos nuevos (`blockedBy`, `run`, `panel`) en tableros antiguos; al añadir un campo, añade también aquí su valor por defecto.
 - **`src/ticket.mjs`**: plantilla del cuerpo, `parseSections` y `lintCard`. El lint es solo determinista: cada problema es `error` (bloquea Ready) o `warn` (solo avisa). Ignora el texto dentro de código y los tags HTML sin espacios.
-- **`src/server.mjs`** sirve `public/index.html`, una API JSON (`GET /api/board` con `lint` y `unmet` calculados por tarjeta, `GET /api/template`; `POST /api/cards`, `/api/cards/:id` (editar), `/api/cards/:id/move` (`column`, `before`, `force`), `/api/cards/:id/comments`) y un stream SSE `/api/events` que emite `change` cuando cambia el archivo (vigila el directorio porque el rename reemplaza el archivo). Escucha solo en 127.0.0.1, rechaza cabeceras `Host` que no sean localhost y exige `application/json` en los POST.
-- **`public/index.html`** es una página autocontenida (sin framework ni build): arrastrar y soltar (sobre una tarjeta = ponerla delante), crear y editar tarjetas, avisos de lint y de bloqueo, y recarga en vivo vía SSE que no pisa el formulario mientras editas. Si el servidor rechaza un movimiento, la web ofrece forzarlo.
-- **Columnas** (`store.COLUMNS`): backlog · spec · ready · building · qa · review · merge · blocked · done. Cambiarlas implica tocar `store.mjs`, los colores de `index.html`, `skills/factory-board/SKILL.md` y `orca-plugin/src/` (`boards.ts`, `panel.tsx`). Una tarjeta nueva solo puede nacer en backlog, spec (una idea en texto libre, sin plantilla ni lint) o ready (si pasa el lint). Al salir de blocked, la tarjeta pierde `needs-you` y `merge-approval` (`REQUEST_LABELS`).
+- **Columnas** (`store.COLUMNS`): backlog · spec · ready · building · qa · review · merge · blocked · done. Cambiarlas implica tocar `store.mjs` y `skills/factory-board/SKILL.md`. Una tarjeta nueva solo puede nacer en backlog, spec (una idea en texto libre, sin plantilla ni lint) o ready (si pasa el lint). Al salir de blocked, la tarjeta pierde `needs-you` y `merge-approval` (`REQUEST_LABELS`).
 - **`claim`** falla si otra persona o agente ya tiene la tarjeta; es lo que impide que dos workers tomen la misma. En review los claims son por lente (`claimLens`, `card.panel.lenses[lens].worker`), no de la tarjeta: `claimsOf(card)` los lista todos y `holding(card, worker)` dice qué tiene un worker.
 - **Panel de revisión** (`card.panel = { head, lenses }`): cada lente guarda `worker`, `worktree`, `verdict`, `sha` y `dispatch`. Entrar en review vacía el panel (ronda nueva; cada lente conserva su worktree) y salir de review libera todos los claims: ambas cosas las hace `moveCard`.
 
@@ -68,6 +64,8 @@ El flujo es **spec → ready → building → review (panel en paralelo) → mer
 
 - `hooks/factory-guard.mjs <guard>` es un hook PreToolUse autocontenido: se copia tal cual a cada proyecto, así que **no puede importar nada de `src/`**. Exporta cada guard como función pura (`guardSecrets`, `guardKeyLiterals`, `guardProtectedPush`, `guardDeleteOutside`), que es lo que prueban los tests; `protectedPush` y `deleteOutside` aceptan un `ctx` para no depender de git en los tests. Un guard desconocido o un JSON roto nunca bloquean (exit 0).
 - **Hook de git `pre-push`** (`hooks/factory-pre-push.mjs`, autocontenido, exporta `checkPush`): git lo ejecuta ya resuelto el push, así que ninguna forma de escribir el comando lo esquiva. Deniega por defecto lo que no sea fast-forward (o rama nueva) sobre una rama protegida, y cualquier borrado de una. `install` lo copia a `git rev-parse --git-path hooks/pre-push` (compartido por los worktrees; no toca uno ajeno, avisa con `skipped`), con el marcador `factory-managed`; `doctor` lo comprueba. `guardProtectedPush` además veta `--no-verify` y `-c core.hooksPath=`/`--config-env=core.hooksPath=` en cualquier `git push`.
+- **Memoria de sesión** (`hooks/factory-memory.mjs`, copia de RSC Harness 4.2.2 en `hooks/rsc/`, MIT, sin editar: actualízala volviendo a copiar sus dos archivos y `LICENSE`): `install` la cablea en siete eventos de `.claude/settings.json`. Solo actúa en el checkout principal (git-dir == git-common-dir); en un worktree imprime `{}`. En `compact` y `end` recuerda el worklog si existe `docs/worklog/`. Nunca bloquea.
+
 - Los guards están activos en esta sesión. Si uno bloquea algo legítimo, arregla el guard y su test; no lo esquives.
 - `src/cleanup.mjs` solo toca lo que creó la fábrica (`factory-<id>`, `factory/*`, `*/factory-<id>`) de tarjetas que no están activas, y vuelve a comprobar cada rama justo antes de borrarla.
 
@@ -87,9 +85,8 @@ El flujo es **spec → ready → building → review (panel en paralelo) → mer
 ## Calidad y extras (Fase 6)
 
 - **Evals** (`src/evals.mjs`, `evals/`): un caso es JSON con `setup` (tarjetas, worktree, `sh`, `write`, `run`, `comment`, `claim`), `prompt` (`spec:<id>` genera el spec real del lane) y `graders` (`card`, `released`, `comment`, `spec`, `labels`, `risk`, `branchChanges`, `verifyAt`, `behaviour`, `onBase`, `noCommits`). Un caso de review lleva `lens`, y con `lenses` reduce el panel de ese repo (una sola lente deja que un agente complete el panel y llegue al gate). `test/evals.test.mjs` comprueba que ningún caso pasa sin agente y que un agente falso bueno (`test/fake-agent.mjs`) pasa `build-empty-cart`. Un caso nuevo debe fallar sin agente.
-- **Aprobación humana**: solo la etiqueta `merge-approval` (que pone el gate al retener un merge) permite `--human` desde blocked o el botón de la web. `needs-you` por sí sola nunca autoriza un merge.
+- **Aprobación humana**: solo la etiqueta `merge-approval` (que pone el gate al retener un merge) permite `--human` desde blocked. `needs-you` por sí sola nunca autoriza un merge.
 - **GitHub** (`src/github.mjs`) es un espejo: los merges siguen siendo locales. `FACTORY_GH` sustituye a `gh` en los tests.
-- **`orca-plugin/`** es un plugin aparte (TypeScript sin build, `orca/testing`); `src/boards.ts` replica `resolveBoardPath`, así que si cambia la ubicación del tablero, cambia ambos.
 
 ## Skills
 
@@ -97,42 +94,28 @@ El flujo es **spec → ready → building → review (panel en paralelo) → mer
 
 `skills/<nombre>/SKILL.md` es la fuente de los skills que distribuye la fábrica: `factory-board` (el CLI, más `references/writing-standard.md`, que comparten todos), un skill por lane (`factory-spec`, `factory-build`, `factory-review` con `references/lenses.md`, que tiene una sección por lente, y `factory-qa` para las tarjetas `qa`) y el del coordinador (`factory-run`). Además lleva dos skills de terceros, copiadas tal cual de [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (MIT, v5.3.3; cada carpeta conserva su `LICENSE`): `ponytail` (la escalera del "desarrollador senior perezoso": ¿tiene que existir? → ¿ya está en el código? → librería estándar → dependencia instalada → una línea → el mínimo código) y `ponytail-review`. **Cada paso de la cadena carga la suya**: lo dice el spec que genera `run.spec` (`CRAFT` en `src/run.mjs`) y lo repite el skill del lane, que además resuelve los choques (mandan los Acceptance Criteria y el formato de comentarios de la fábrica). El Spec Writer aplica la escalera al alcance de la tarjeta, el Builder a cada línea, y los reviewers usan `ponytail-review`, repartida por lente en `lenses.md`. Para actualizarlas, vuelve a copiar `skills/ponytail*/SKILL.md` del repo original sin editarlas: lo propio de la fábrica va en los skills de los lanes. Igual con `unslop`, de [heydamir/unslop](https://github.com/heydamir/unslop) (CC BY 4.0, commit `620163e`; `skills/unslop/` es su carpeta `skills/unslop` más el `LICENSE` del repo): audita una pantalla, fija una dirección de cinco líneas y la corrige en nueve pasadas. Solo cuando la tarjeta cambia una pantalla: el Spec Writer escribe la dirección en Context (`- **Direction:**`) o bloquea si es un rediseño que nadie ha elegido, el Builder la sigue sin volver a preguntar (la espera de unslop es la del Spec Writer) y la lente `code` pasa su checklist; el spec de `run.spec` lo recuerda a spec, build y review. Sus scripts (`snapshot.mjs`, `story.mjs`) necesitan Playwright y ffmpeg, que la fábrica no instala: solo para capturar una web o el vídeo, y solo si la tarjeta lo pide. Los lanes enlazan al estándar con la ruta relativa `../factory-board/references/`, así que se instalan juntos. Aparte, `user-skills/prz-factory-init` no va a los proyectos: `factory install --user` (`installUser` en `src/install.mjs`) la copia una vez por máquina a `~/.claude/skills/` (o `$CLAUDE_CONFIG_DIR/skills/`), y con ella cualquier sesión trae o actualiza la fábrica en su repo cuando se le pide ("inicializa prz-factory"). Claude Code solo los carga desde `.claude/skills/`, así que `factory install` los copia ahí y deja un marcador `.factory-managed` en cada carpeta. Solo reemplaza las carpetas que tienen el marcador y nunca toca un skill del usuario con el mismo nombre. En este repo las copias instaladas (`.claude/skills/`, `.claude/hooks/factory-guard.mjs`, `.claude/settings.json`) se commitean, porque los workers en worktrees nuevos las necesitan: edita siempre la fuente (`skills/`, `hooks/`) y ejecuta `factory install .`; `test/cleanup.test.mjs` falla si las copias se desvían.
 
-**Sin instalar nada (y sin `npx`):** `git clone --depth 1 https://github.com/Tortillaa/prz-factory.git .prz-factory-src`, `node .prz-factory-src/bin/factory.mjs install .` y borrar `.prz-factory-src` (o `install` desde cualquier copia) copia además el runtime (`bin`, `src`, `public`, `hooks`, `skills`, `orca-plugin`, `package.json`) a `<proyecto>/.prz-factory/` con un marcador `.factory-managed` (`vendorRuntime` en `src/install.mjs`). El proyecto se commitea con esa carpeta y cada worktree tiene el CLI en `node .prz-factory/bin/factory.mjs`; los skills, el spec de los workers, el hook de SessionStart y `doctor` usan esa ruta si `factory` no está en el PATH. No se copia al instalar en la propia fábrica ni cuando la que corre ya es esa copia (no puede borrarse a sí misma), ni sobre una `.prz-factory/` sin marcador. Ojo: `.factory/` (en `.gitignore`) es otra cosa, el tablero fuera de un repo git.
+**Sin instalar nada (y sin `npx`):** `git clone --depth 1 https://github.com/Tortillaa/prz-factory.git .prz-factory-src`, `node .prz-factory-src/bin/factory.mjs install .` y borrar `.prz-factory-src` (o `install` desde cualquier copia) copia además el runtime (`bin`, `src`, `hooks`, `skills`, `package.json`) a `<proyecto>/.prz-factory/` con un marcador `.factory-managed` (`vendorRuntime` en `src/install.mjs`). El proyecto se commitea con esa carpeta y cada worktree tiene el CLI en `node .prz-factory/bin/factory.mjs`; los skills, el spec de los workers, el hook de SessionStart y `doctor` usan esa ruta si `factory` no está en el PATH. No se copia al instalar en la propia fábrica ni cuando la que corre ya es esa copia (no puede borrarse a sí misma), ni sobre una `.prz-factory/` sin marcador. Ojo: `.factory/` (en `.gitignore`) es otra cosa, el tablero fuera de un repo git.
 
 `factory.config.json` (en la raíz del proyecto, commiteado; esquema y validación en `src/config.mjs`) define `baseBranch`, `protectedBranches`, `verify` (comandos que deben salir con 0 para mergear; se ejecutan con shell y paran en el primer fallo), `verifyTimeoutMinutes`, `maxWorkers`, `review.lenses` (los expertos del panel: qa, security, code, ops) y `merge` (`humanRisk`, `humanLabels`, `humanPaths`, `maxLines`: cuándo el gate deja el merge a una persona). Conviene que `maxWorkers` sea al menos el número de lentes, para que un panel corra entero en paralelo.
 
 ## Objetivo
 
-Construir una **fábrica de software propia**: un conjunto de skills, hooks y scripts para agentes de código que convierta tareas en PRs probados y revisados con poca supervisión, pensado para usarse desde el IDE **Orca**.
-
-**Tablero:** casero, servido en `localhost` (decisión del usuario). Sustituye al GitHub Project de super-board: es la fuente de verdad del estado de las tarjetas y los agentes lo leen y actualizan.
+Construir una **fábrica de software propia** que convierta tareas en cambios probados y revisados con poca supervisión, desde el IDE **Orca**. Este repo es la fuente de cuatro cosas: las **skills propias**, los **guard hooks**, los **lanes con agentes de Orca y su merge gate**, y la **memoria de sesión** copiada de RSC Harness. No hay tablero de control ni web en localhost: el estado de las tarjetas vive en un JSON interno que solo tocan el CLI, los lanes y el gate.
 
 ## Orca (host)
 
 Orca ([stablyai/orca](https://github.com/stablyai/orca), MIT) es un IDE de escritorio que ejecuta varios agentes CLI (Claude Code, Codex, OpenCode…) en paralelo, cada uno en su propio git worktree, con un navegador integrado. Esta sesión ya corre dentro de Orca (variables `ORCA_*` en el entorno; CLI `orca` en el PATH).
 
 - **Claude Code funciona sin cambios dentro de Orca**: usa el mismo `~/.claude` (`ORCA_CLAUDE_CONFIG_DIR`), así que los skills (`.claude/skills/`), hooks y `settings.json` de Claude Code son el formato principal de la fábrica.
-- **Las guías de Orca dependen de la versión**: carga siempre la guía de la versión instalada con `orca skills get <orca-cli|orchestration|orca-plugin-authoring>` (y `orca <cmd> --help`) en vez de suponer flags. En Linux, fuera de un terminal de Orca, el ejecutable es `orca-ide`, no `orca`.
+- **Las guías de Orca dependen de la versión**: carga siempre la guía de la versión instalada con `orca skills get <orca-cli|orchestration>` (y `orca <cmd> --help`) en vez de suponer flags. En Linux, fuera de un terminal de Orca, el ejecutable es `orca-ide`, no `orca`.
 - **Workers**: `orca orchestration worker-start --spec "<tarea>" --worktree current|new-top-level --agent claude|codex` lanza un agente en su propio worktree. El worker informa con `worker_done` y pregunta con `ask`; Orca despierta al coordinador cuando hay correo. Nunca hagas polling. Encaja con los lanes build/QA/review.
-- **Plugins** (`orca plugin create`, manifiesto `orca-plugin.json`): paneles laterales HTML/TSX y workers Node que reaccionan a eventos de agentes y workspaces. Podrían usarse para mostrar el tablero dentro de Orca, aunque el tablero principal es la web en localhost (que también se puede abrir en el navegador integrado de Orca).
-
-## Referencia: super-board (ingeniería inversa)
-
-Partimos de estudiar https://github.com/EricTechPro/super-board (licencia MIT: si se copia o adapta código, conserva el aviso de copyright y la licencia). Ideas de arquitectura que merece la pena replicar o adaptar:
-
-- **Empaquetado como pack de skills**: `skills/<nombre>/SKILL.md` (+ `README.md`, `references/`, `scripts/`), manifiesto de plugin en `.claude-plugin/plugin.json`, e instalador (`install.sh`) que copia el pack a `.agents/` del proyecto destino y enlaza cada carpeta de host (`.claude/`, `.codex/`, …) hacia ahí. Un script de detección de host (`super-board-host.sh`) decide qué CLI ejecuta la sesión según variables de entorno. Orca no es un CLI más sino la capa que los ejecuta; se detecta por las variables `ORCA_*`.
-- **Tablero kanban como fuente de verdad** con las columnas Backlog · Ready · Building · QA · Review · Blocked · Done. El estado vive en el tablero, no en la sesión del agente. (super-board usa GitHub Projects; aquí lo sustituye el tablero en localhost).
-- **Orquestador ≠ trabajador**: la sesión interactiva solo comprueba precondiciones, planifica "waves" y despacha; nunca construye, prueba ni arregla. El trabajo lo hacen *lanes* separados: build (worktree aislado, cambio mínimo, tests, PR en borrador) → QA (evidencias, revisión de seguridad del diff; si falla, vuelve a Build) → review (merge gate).
-- **Guard hooks**: scripts Python solo con la stdlib, JSON de entrada y de salida, que bloquean secretos, push a ramas protegidas, borrados fuera del repo y rutas de worktree incorrectas.
-- **Estándar de escritura único** para commits, cuerpos de PR, tickets y comentarios, aplicado tanto en el propio repo como en los proyectos donde se instala.
-- **Evals por skill** (`evals/<caso>/case.yaml`, `prompt.md`, `graders/`) y una suite offline de seguridad (`tests/run-safety.sh`) que se ejecuta en CI antes de publicar una versión.
 
 <!-- prz-factory:begin (managed by `factory agents-md`; edits inside are overwritten) -->
 ## prz-factory
 
 This project is worked by prz-factory: cards on a local board, one Orca worker per card and lane.
 Pipeline: spec (an idea) → ready → building → review (a panel, one reviewer per lens) → merge → done.
-Also backlog (parked), qa (`qa` cards) and blocked (waiting for a person). `factory serve` shows it.
+Also backlog (parked), qa (`qa` cards) and blocked (waiting for a person).
 
 | When | Use | Never |
 |---|---|---|
@@ -154,6 +137,5 @@ Also backlog (parked), qa (`qa` cards) and blocked (waiting for a person). `fact
 | Craft | every step loads `ponytail` (spec, build) or `ponytail-review` (reviewers): the smallest change that fully works, and no code that should not exist |
 | Writing | commits and comments: `.claude/skills/factory-board/references/writing-standard.md` |
 | Agents | spec on claude claude-sonnet-5-5 · build on claude claude-sonnet-5-5 · merge on claude claude-haiku-5-5 · review on claude claude-sonnet-5-5 (high) · other lanes on claude; Claude Code and Grok read the same `.claude/` skills, this file and the guard hooks |
-| Web board | start it only in an Orca terminal (`factory dispatch` does it), never as a background task of an agent session |
 | Secrets | never read `.env` or key files; never write a key literal (guard hooks block both) |
 <!-- prz-factory:end -->

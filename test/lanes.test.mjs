@@ -594,35 +594,6 @@ test('the tenth failed round goes to blocked with needs-you', () => {
   assert.equal(store.bounces(card(env, id)), 9);
 });
 
-test('a person approves a held merge from the web API, pinned to the reviewed commit', async () => {
-  const { createServer } = await import('../src/server.mjs');
-  const env = setup();
-  const id = addReadyCard(env, { body: GOOD_BODY.replace('🟢 **Low**', '🔴 **High**') });
-  const head = toReviewed(env, id);
-  assert.equal(mergeCard({ file: env.file, id, sha: head, cwd: env.repo, config: env.config }).code, 7);
-  assert.equal(card(env, id).run.reviewedSha, head, 'the gate pins what the person approves');
-
-  const server = createServer({ boardFile: env.file, repoRoot: env.repo });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const base = `http://localhost:${server.address().port}`;
-  const post = (p, body) => fetch(`${base}${p}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(async (r) => ({ code: r.status, body: await r.json() }));
-  try {
-    assert.deepEqual((await (await fetch(`${base}/api/board`)).json()).lenses, ['qa', 'code'], 'the board knows the project lenses');
-    const other = addReadyCard(env);
-    assert.equal((await post(`/api/cards/${other}/approve`, {})).code, 400, 'only held merges');
-    commitIn(env.wt.build, 'sneaky.txt'); // pushed after the person looked
-    const moved = await post(`/api/cards/${id}/approve`, { sha: head });
-    assert.equal(moved.body.status, 'head-moved');
-    sh(env.wt.build, 'reset', '-q', '--hard', head);
-    const ok = await post(`/api/cards/${id}/approve`, { sha: head });
-    assert.equal(ok.body.status, 'merged', ok.body.message);
-    assert.equal(sh(env.repo, 'rev-parse', 'main'), head);
-    assert.equal(card(env, id).column, 'done');
-  } finally {
-    server.close();
-  }
-});
-
 test('github mirror: factory pr pushes and opens or updates the PR; the gate pushes the base', async () => {
   const { openPr } = await import('../src/github.mjs');
   const env = setup();
@@ -666,8 +637,7 @@ if (args[1] === 'create') console.log('https://github.com/o/r/pull/7');
   }
 });
 
-test('only merges the gate held can be approved: a card blocked by bounces cannot', async () => {
-  const { createServer } = await import('../src/server.mjs');
+test('only merges the gate held can be approved: a card blocked by bounces cannot', () => {
   const env = setup();
   const { file, config } = env;
   const id = addReadyCard(env);
@@ -677,15 +647,7 @@ test('only merges the gate held can be approved: a card blocked by bounces canno
   assert.ok(!blocked.labels.includes('merge-approval'));
 
   const head = sh(env.repo, 'rev-parse', blocked.run.branch);
-  assert.equal(mergeCard({ file, id, sha: head, human: true, cwd: env.repo, config }).status, 'error', 'CLI --human refuses');
-  const server = createServer({ boardFile: file, repoRoot: env.repo });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  try {
-    const res = await fetch(`http://localhost:${server.address().port}/api/cards/${id}/approve`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sha: head }) });
-    assert.equal(res.status, 400, 'web refuses');
-  } finally {
-    server.close();
-  }
+  assert.equal(mergeCard({ file, id, sha: head, human: true, cwd: env.repo, config }).status, 'error', '--human refuses');
   assert.notEqual(sh(env.repo, 'rev-parse', 'main'), head);
 });
 

@@ -1,34 +1,21 @@
-<p align="center">
-  <img src=".github/assets/banner.svg" alt="prz-factory — de una idea a main, con un equipo de agentes que redacta, construye, revisa y mergea" width="100%">
-</p>
+# prz-factory
 
-<p align="center">
-  <a href="https://github.com/Tortillaa/prz-factory/actions/workflows/test.yml"><img src="https://github.com/Tortillaa/prz-factory/actions/workflows/test.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-E8A33D?style=flat-square&labelColor=16130F" alt="Licencia MIT"></a>
-  <img src="https://img.shields.io/badge/node-%E2%89%A5%2022-E8A33D?style=flat-square&labelColor=16130F" alt="Node ≥ 22">
-  <img src="https://img.shields.io/badge/dependencias-0-E8A33D?style=flat-square&labelColor=16130F" alt="0 dependencias">
-</p>
+Una fábrica de software para agentes de código: escribes una idea y un equipo de agentes la redacta, la construye, la revisa y la mergea.
 
-<p align="center"><b>Una fábrica de software para agentes de código.</b><br>Escribes una idea; un equipo de agentes la redacta, la construye, la revisa y la mergea.</p>
-
-<p align="center">
-  <a href="#cómo-funciona">Cómo funciona</a> ·
-  <a href="#inicio-rápido">Inicio rápido</a> ·
-  <a href="#uso-diario">Uso diario</a> ·
-  <a href="#reglas-para-los-agentes">Reglas</a> ·
-  <a href="#desarrollo">Desarrollo</a>
-</p>
+[![CI](https://github.com/Tortillaa/prz-factory/actions/workflows/test.yml/badge.svg)](https://github.com/Tortillaa/prz-factory/actions/workflows/test.yml)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-lightgrey)](LICENSE)
+![Node ≥ 22](https://img.shields.io/badge/node-%E2%89%A5%2022-lightgrey)
+![0 dependencias](https://img.shields.io/badge/dependencias-0-lightgrey)
 
 ## En 30 segundos
 
 Los agentes de código ya escriben buen código. Lo que falta para dejarlos trabajar solos es todo lo de alrededor: saber exactamente qué hay que hacer, que alguien revise con criterio, que nada llegue a `main` sin pasar los tests y que una persona decida lo que importa.
 
-prz-factory pone eso en código. Un tablero kanban local reparte cada tarjeta entre agentes con un solo rol cada uno, y un merge gate decide qué llega a `main`: lo pequeño entra solo; lo que toca el negocio te espera con una explicación y un botón de aprobar. Corre dentro de [Orca](https://www.onorca.dev/), que da a cada agente su propio git worktree, y funciona con Claude Code y con Grok.
+prz-factory pone eso en código. Un tablero local (un archivo JSON que solo cambia el CLI) reparte cada tarjeta entre agentes con un solo rol cada uno, y un merge gate decide qué llega a `main`: lo pequeño entra solo; lo que toca el negocio te espera con una explicación y un comando para aprobar. Corre dentro de [Orca](https://www.onorca.dev/), que da a cada agente su propio git worktree, y funciona con Claude Code y con Grok.
 
 ## Cómo funciona
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#F6E7C1", "primaryTextColor": "#16130F", "primaryBorderColor": "#B36A12", "lineColor": "#E8A33D", "secondaryColor": "#E8A33D", "tertiaryColor": "#FBF3E1", "fontFamily": "ui-sans-serif, Segoe UI, Helvetica, Arial"}}}%%
 flowchart LR
   idea([Idea]) --> spec[Spec Writer]
   spec --> build[Builder]
@@ -83,13 +70,7 @@ El agente copia la fábrica dentro del proyecto y te guía por la configuración
 
 **3. Commitea** `.prz-factory/`, `.claude/` y `factory.config.json`. Cada agente trabaja en un worktree nuevo y los necesita.
 
-**4. Arranca:**
-
-```sh
-node .prz-factory/bin/factory.mjs serve     # el tablero, en http://localhost:4747
-```
-
-Pide un cambio al agente del IDE en el chat (skill `factory-intake`) y, en una sesión de Claude Code dentro de Orca, pide `/factory-run` ("arranca la fábrica").
+**4. Arranca:** pide un cambio al agente del IDE en el chat (skill `factory-intake`) y, en una sesión de Claude Code dentro de Orca, pide `/factory-run` ("arranca la fábrica").
 
 ## Uso diario
 
@@ -99,9 +80,9 @@ A partir de aquí, `factory` es `node .prz-factory/bin/factory.mjs`. Para teclea
 |---|---|
 | Pedir un cambio | díselo al agente del IDE en el chat: la skill `factory-intake` redacta la tarjeta, te pregunta lo que el código no decide y la crea en Ready |
 | Poner la fábrica a trabajar | `/factory-run` en una sesión de Claude Code dentro de Orca |
-| Ver qué pasa | el tablero (`factory serve`), o `factory status` |
-| Aprobar un merge que te espera | la franja de solicitudes del tablero → "Aprobar y mergear", o `factory merge <id> --sha <sha> --human` |
-| Contestar una pregunta de un agente | un comentario en la tarjeta, y arrástrala de vuelta a su columna |
+| Ver qué pasa | `factory status` |
+| Aprobar un merge que te espera | `factory merge <id> --sha <sha> --human` |
+| Contestar una pregunta de un agente | un comentario en la tarjeta (`factory comment`) y devuélvela a su columna (`factory move`) |
 | Ver cuánto ha costado | `factory report`: workers y minutos por rol, modelo y tarjeta |
 | Parar | pide "stop" al coordinador |
 | Limpiar worktrees y ramas de tarjetas terminadas | `factory cleanup --apply` |
@@ -131,9 +112,9 @@ El clon va dentro del proyecto para que el guard `delete-outside` deje borrarlo.
 
 | Carpeta o archivo | Qué es |
 |---|---|
-| `.prz-factory/` | El CLI, el tablero web, los guards, las skills y el plugin de Orca |
+| `.prz-factory/` | El CLI, los guards y las skills |
 | `.claude/skills/` | Las skills que leen los agentes (Claude Code y Grok) |
-| `.claude/hooks/` y `.claude/settings.json` | Los guards de seguridad |
+| `.claude/hooks/` y `.claude/settings.json` | Los guards de seguridad y la memoria de sesión |
 | `factory.config.json` | La configuración del proyecto |
 
 ### Configurar
@@ -147,7 +128,7 @@ Es lo que hace la skill `factory-onboard`, paso a paso:
 
 ### Quitar
 
-Borra `.prz-factory/`, las carpetas de `.claude/skills/` que tienen un archivo `.factory-managed`, `.claude/hooks/factory-guard.mjs`, las entradas de `factory-guard` en `.claude/settings.json`, el bloque `prz-factory` de `CLAUDE.md` y `factory.config.json`.
+Borra `.prz-factory/`, las carpetas de `.claude/skills/` que tienen un archivo `.factory-managed`, `.claude/hooks/factory-guard.mjs`, `.claude/hooks/factory-memory.mjs`, `.claude/hooks/rsc/`, las entradas de `factory-guard` y `factory-memory` en `.claude/settings.json`, el bloque `prz-factory` de `CLAUDE.md` y `factory.config.json`.
 
 ## Reglas para los agentes
 
@@ -167,11 +148,11 @@ Cada regla la hace cumplir el código, no la buena voluntad del agente. `factory
 | `main` no admite force-push ni borrado, ni siquiera saltándose lo anterior | protección de rama en GitHub (en el servidor) |
 | No leer `.env` ni archivos de claves; no escribir claves literales | guards `secrets` y `key-literals` |
 | Borrados recursivos solo dentro del proyecto | guard `delete-outside` |
+| La sesión de la persona recuerda lo que se hizo, los archivos a medias y las lecciones; los workers y reviewers no heredan nada (solo en el checkout principal) y un fallo nunca bloquea la sesión | `hooks/factory-memory.mjs`; la memoria es la de [RSC Harness](https://github.com/ericrisco/rsc-harness) (MIT, copia sin editar en `hooks/rsc/`) |
 | No inventar una decisión de producto: la tarjeta va a `blocked` con la pregunta | skills `factory-spec`, `factory-build`, `factory-review` |
 | El mínimo código que resuelve la tarjeta; el que no debería existir se devuelve | skills `ponytail` y `ponytail-review` |
 | Una pantalla no sale con aspecto de "hecha por IA" (degradados morados, brillos, emojis, textos que gritan): sigue la dirección de la tarjeta | skill `unslop`, en el Spec Writer, el Builder y la lente `code` |
 | Un cambio de pantalla se entrega con una línea `Design:` y una captura de lo que se vio (o `--no-screenshot` y el motivo), y la lente `code` lo aprueba diciendo cómo lo miró | `handoff` y `verdict` en `src/lanes.mjs`, `ui.paths` en `factory.config.json` |
-| El tablero web se arranca siempre en una terminal de Orca ("Tablero web"), nunca como tarea en segundo plano de la sesión del agente, que se corta a las dos horas o al reiniciar Orca | `factory dispatch` (`src/dispatch.mjs`): al empezar cada paso abre la terminal si no hay un `serve.json` con un pid vivo |
 | Commits y comentarios en un formato único, con evidencias | `skills/factory-board/references/writing-standard.md` |
 | Un agente que ya no se usa se elimina solo: su terminal al terminar su trabajo y su workspace cuando la tarjeta llega a Done, sin depender del coordinador | `factory dispatch` (`src/dispatch.mjs`), `findLeftovers` en `src/cleanup.mjs` |
 | Cada agente se llama en Orca como el rol que asume (`Builder #N`, `Reviewer qa #N`, `Agente de merge #N`…), también cuando comparte workspace con otro rol | `roleTitle` en `src/run.mjs`, `factory dispatch` (`src/dispatch.mjs`) |
@@ -224,20 +205,6 @@ Cada rol carga la suya (ver [Roles de agentes](#roles-de-agentes)): `factory-run
 | `factory-onboard` | Tú, con un agente | Configurar la fábrica en un proyecto, o repararla si `doctor` falla |
 | `prz-factory-init` | Tú, con un agente, en cualquier repo | Traer la fábrica a un proyecto o actualizarla. Vive en `user-skills/` y se instala una vez por máquina con `factory install --user` |
 
-## Plugin para Orca
-
-La forma principal de usar el tablero desde Orca: un panel en la barra lateral derecha con el tablero de cada repo abierto, en vivo. Arriba, **Te esperan** (aprobar un merge retenido, contestar a una tarjeta que pide algo) y **En marcha** (cada tarjeta con el riel de estaciones spec · build · review · merge, las lentes de review y el rol de quien la tiene), **Cola** en el orden en que saldrá y **Hecho**, sin las nueve columnas. `factory serve` es la alternativa, en el navegador. El panel es un cliente más del tablero, como la web: su worker atiende `card.get`, `card.add`, `card.edit`, `card.move`, `card.comment` y `card.approve` ejecutando el CLI de cada repo, así que el lint, los bloqueos y el merge gate siguen siendo los mismos y el plugin nunca escribe `board.json`.
-
-Se instala una vez por máquina, desde cualquier proyecto que tenga la fábrica. Como el plugin ejecuta su propio proceso de Node, Orca pide tu aprobación: el primer comando enseña lo que podrá hacer y una huella `ap1-…`, y el segundo lo instala con esa huella.
-
-```sh
-orca plugin install .prz-factory/orca-plugin
-orca plugin install .prz-factory/orca-plugin --approve ap1-<la huella que te ha dado>
-orca plugin open local.prz-factory-board --panel board
-```
-
-Si actualizas la fábrica y el plugin ha cambiado, la huella cambia y Orca pide aprobarlo de nuevo. Más detalle en [orca-plugin/README.md](orca-plugin/README.md).
-
 ## Desarrollo
 
 ```sh
@@ -245,7 +212,6 @@ npm test                                   # suite completa (Node test runner)
 node --test --test-name-pattern "<nombre>" "test/*.test.mjs"
 node bin/factory.mjs install .             # tras tocar skills/ u hooks/: refresca las copias de .claude/
 node bin/factory.mjs eval [caso]           # evals de skills con un agente real (usa tu cuenta)
-cd orca-plugin && orca plugin test .
 ```
 
 Los cambios llegan a `main` por pull request; CI ejecuta `npm test` en Linux, macOS y Windows con Node 22 y 24. El guard `protected-push` impide el push directo a `main` desde una sesión de agente. Lo que se mergea en `main` es la versión que recibe cada proyecto al instalar o actualizar.
@@ -259,9 +225,4 @@ Los cambios llegan a `main` por pull request; CI ejecuta `npm test` en Linux, ma
 
 ## Licencia y créditos
 
-[MIT](LICENSE). Inspirada en [super-board](https://github.com/EricTechPro/super-board) (MIT), con tablero propio en `localhost` en lugar de GitHub Projects y merges locales por fast-forward. Incluye sin modificar [ponytail](https://github.com/DietrichGebert/ponytail) (MIT) y [unslop](https://github.com/heydamir/unslop), de Damir Sokolovsky ([@heydamir](https://x.com/heydamir)) (CC BY 4.0), cada una con su licencia.
-
-<br>
-<p align="center">
-  <sub>Hecho a fuego lento por <a href="https://github.com/Tortillaa">Tortillaa</a></sub>
-</p>
+[MIT](LICENSE). Inspirada en [super-board](https://github.com/EricTechPro/super-board) (MIT), con tablero propio en un archivo local en lugar de GitHub Projects y merges locales por fast-forward. Incluye sin modificar [ponytail](https://github.com/DietrichGebert/ponytail) (MIT) y [unslop](https://github.com/heydamir/unslop), de Damir Sokolovsky ([@heydamir](https://x.com/heydamir)) (CC BY 4.0), cada una con su licencia, y la memoria de sesión de [RSC Harness](https://github.com/ericrisco/rsc-harness) (MIT), de Eric Risco.

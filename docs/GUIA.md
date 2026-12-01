@@ -26,7 +26,7 @@ En cada paso, el agente carga la skill **ponytail** y trabaja como un desarrolla
 
 Nunca recorta la validación, el manejo de errores que evita perder datos, la seguridad ni nada que hayas pedido tú.
 
-Tú solo haces dos cosas: **mandar ideas** y **responder a las solicitudes** que te llegan al tablero. Todo lo demás lo hacen agentes, cada uno en su propio worktree de Orca.
+Tú solo haces dos cosas: **mandar ideas** y **responder a las solicitudes** que te llegan (`factory status`). Todo lo demás lo hacen agentes, cada uno en su propio worktree de Orca.
 
 | Quién | Qué hace | Qué no hace nunca |
 |---|---|---|
@@ -77,7 +77,7 @@ rm -rf .prz-factory-src      # en PowerShell: Remove-Item -Recurse -Force .prz-f
 
 | Carpeta o archivo | Qué es |
 |---|---|
-| `.prz-factory/` | La fábrica entera: el CLI, el tablero web, los guards y las skills |
+| `.prz-factory/` | La fábrica entera: el CLI, los guards y las skills |
 | `.claude/skills/` | Las skills que leen los agentes (Claude Code y Grok) |
 | `.claude/settings.json` y `.claude/hooks/` | Los guards de seguridad |
 | `factory.config.json` | Tu configuración |
@@ -85,16 +85,6 @@ rm -rf .prz-factory-src      # en PowerShell: Remove-Item -Recurse -Force .prz-f
 A partir de aquí, el comando de la fábrica es `node .prz-factory/bin/factory.mjs`. En esta guía se escribe `factory` para abreviar: si quieres teclear solo `factory`, ejecuta `npm link` dentro de `.prz-factory`. Comprueba que todo está bien con `node .prz-factory/bin/factory.mjs doctor`.
 
 Para actualizar la fábrica a su última versión, pide "actualiza prz-factory" o repite las tres líneas de la instalación: reemplaza `.prz-factory/` y las skills, y no toca tu configuración.
-
-### Paso 2b. El panel dentro de Orca (opcional)
-
-Para ver el tablero en la barra lateral de Orca, instala el plugin una vez por máquina:
-
-```sh
-orca plugin install .prz-factory/orca-plugin
-```
-
-Ese comando todavía no instala nada: te enseña lo que el plugin podrá hacer y una huella `ap1-…`. Si estás de acuerdo, repítelo añadiendo `--approve ap1-<la huella>`, y ábrelo con `orca plugin open local.prz-factory-board --panel board`.
 
 ### Paso 3. Ajusta `factory.config.json`
 
@@ -156,14 +146,6 @@ Hay que commitear `.prz-factory/`, `.claude/` y `factory.config.json`: cada agen
 
 ## Parte 2 · El día a día
 
-### Paso 1. Abre el tablero
-
-```sh
-factory serve       # abre http://localhost:4747
-```
-
-Déjalo abierto. Se actualiza solo cuando los agentes mueven tarjetas.
-
 ### Paso 2. Manda una idea
 
 Pídeselo al agente del IDE, en el chat, con tus palabras: qué quieres y, si lo sabes, dónde. La skill `factory-intake` redacta la tarjeta completa, te pregunta en el chat lo que el código no decide y la crea en **READY** (o en BACKLOG si prefieres aparcarla).
@@ -192,7 +174,7 @@ Abre una sesión de Claude Code **dentro de Orca**, en el proyecto, y escribe:
 
 ### Paso 4. Mira cómo avanza
 
-En el tablero verás la tarjeta moverse sola:
+Con `factory status` verás la tarjeta moverse sola:
 
 1. **SPEC → READY.** El Spec Writer ha leído el código y ha reescrito tu idea como una tarjeta completa (problema, solución, criterios de aceptación comprobables y riesgo). Ábrela para leer lo que ha entendido. La línea **"Not doing"** dice qué ha dejado fuera a propósito: si lo querías, coméntalo y devuélvela a SPEC.
 2. **READY → BUILDING.** El Builder la construye en su rama.
@@ -221,7 +203,7 @@ Qué mira cada reviewer:
 
 ### Paso 5. Responde a las solicitudes
 
-Cuando algo te necesita, aparece una franja amarilla arriba del tablero: **"🙋 N solicitudes esperan tu respuesta"**. El coordinador también te lo dice en el chat. Hay dos tipos.
+Cuando algo te necesita, `factory status` las lista y el coordinador también te lo dice en el chat. Hay dos tipos.
 
 #### Solicitud de tipo "aprobar merge"
 
@@ -235,12 +217,11 @@ El cambio está construido y **aprobado por todo el panel**, pero toca el negoci
 
 Qué haces:
 
-1. Pulsa la solicitud. Lee el último comentario `[merge]`: dice **por qué** te lo pide, la rama y el commit.
+1. Abre la tarjeta (`factory show <id>`). Lee el último comentario `[merge]`: dice **por qué** te lo pide, la rama y el commit.
 2. Lee los comentarios de los reviewers (`review:qa`, `review:security`, `review:code`, `review:ops`).
 3. Si quieres ver el código: `git diff main...<rama>`.
-4. Para aprobar, pulsa **"Aprobar y mergear"**. El merge gate vuelve a ejecutar `verify` y lo mergea.
-   Desde la terminal: `factory merge <id> --sha <commit> --human`.
-5. Si no lo apruebas, escribe por qué en un comentario y arrastra la tarjeta a **BUILDING** (para que lo cambien) o a **BACKLOG** (para aparcarla).
+4. Para aprobar: `factory merge <id> --sha <commit> --human`.
+5. Si no lo apruebas, escribe por qué con `factory comment <id> "<texto>"` y mueve la tarjeta con `factory move <id> building` (para que lo cambien) o `factory move <id> backlog` (para aparcarla).
 
 La aprobación queda fijada al commit que revisaste: si alguien añade commits después, el merge se niega.
 
@@ -250,9 +231,9 @@ Un agente no puede seguir sin una decisión tuya. Lo habitual es que el **Spec W
 
 Qué haces:
 
-1. Pulsa la solicitud y lee la pregunta en el último comentario.
-2. Contesta con un **comentario** en la tarjeta.
-3. Arrastra la tarjeta de vuelta a la columna donde estaba: a **SPEC** si preguntaba el Spec Writer, a **BUILDING** si preguntaba el Builder.
+1. Abre la tarjeta (`factory show <id>`) y lee la pregunta en el último comentario.
+2. Contesta con un comentario: `factory comment <id> "<respuesta>"`.
+3. Devuelve la tarjeta a la columna donde estaba con `factory move <id> <columna>`: `spec` si preguntaba el Spec Writer, `building` si preguntaba el Builder.
 
 La fábrica la recoge en el siguiente ciclo, con tu respuesta.
 
@@ -273,11 +254,11 @@ factory cleanup --apply    # lo borra
 
 | Quiero… | Haz |
 |---|---|
-| Ver el estado sin abrir la web | `factory status` |
+| Ver el estado | `factory status` |
 | Parar la fábrica | Di "stop" al coordinador |
-| Escribir yo la tarjeta completa, sin Spec Writer | "+ Nueva tarjeta" en BACKLOG, o pide a Claude "escribe una tarjeta para…" (skill `factory-lint`), y muévela a READY |
-| Que una idea no se trabaje todavía | Déjala en **BACKLOG**: la fábrica nunca coge nada de ahí. Arrástrala a SPEC cuando quieras |
-| Cambiar la prioridad | Arrastra las tarjetas dentro de la columna: se trabajan de arriba abajo |
+| Escribir yo la tarjeta completa, sin Spec Writer | `factory add` en BACKLOG, o pide a Claude "escribe una tarjeta para…" (skill `factory-lint`), y muévela a READY |
+| Que una idea no se trabaje todavía | Déjala en **BACKLOG**: la fábrica nunca coge nada de ahí. Muévela a SPEC con `factory move <id> spec` cuando quieras |
+| Cambiar la prioridad | `factory move <id> <columna> --before <otra>`: dentro de la columna se trabajan de arriba abajo |
 | Que una tarjeta espere a otra | Edítala y pon el número de la otra en "Bloqueada por" |
 | Buscar problemas en el código y convertirlos en tarjetas | Pide a Claude "busca problemas" (skill `factory-collect`). Llegan a BACKLOG; mueve a SPEC las que quieras |
 | Probar algo que ya está en `main`, sin construir nada | Una tarjeta con la etiqueta `qa`: un agente la prueba y abre una idea por cada fallo |
@@ -293,7 +274,7 @@ factory cleanup --apply    # lo borra
 |---|---|
 | Una tarjeta rebota entre BUILDING y REVIEW | A la décima ronda fallida pasa sola a BLOCKED con una solicitud. Lee los hallazgos: suele faltar una decisión en la tarjeta. |
 | Una tarjeta está en BLOCKED y no sé por qué | Ábrela: el último comentario lo explica. |
-| Tu checkout de `main` tenía cambios sin commitear y la tarjeta pasó de MERGE a BLOCKED | Haz commit o stash y arrastra la tarjeta otra vez a MERGE: aterriza el mismo commit revisado. |
+| Tu checkout de `main` tenía cambios sin commitear y la tarjeta pasó de MERGE a BLOCKED | Haz commit o stash y mueve la tarjeta otra vez a MERGE (`factory move <id> merge`): aterriza el mismo commit revisado. |
 | Un agente se ha quedado colgado | `factory status` marca los claims viejos con ⚠️. Di "status" al coordinador, o libérala con `factory reclaim <id>`. |
 | `factory doctor` falla | Sigue la línea `→` que acompaña a cada fallo. |
 | Un agente se para con "hit its session limit" | Se ha acabado la cuota de ese agente. El coordinador te dice a qué hora se renueva; cuando quieras seguir, díselo y reintenta el mismo trabajo (o pásalo a otro agente con `agents`). |
@@ -304,8 +285,8 @@ factory cleanup --apply    # lo borra
 
 ## Resumen en cinco líneas
 
-1. `factory serve` y abre el tablero.
-2. **"+ Nueva idea"**: escribe lo que quieres.
+1. Cuéntale al agente del IDE lo que quieres.
+2. Contesta lo que te pregunte.
 3. `/factory-run` en una sesión de Claude Code dentro de Orca.
 4. Los cambios pequeños llegan solos a `main`.
-5. Los que tocan el negocio aparecen en la franja de solicitudes: léelos y pulsa **"Aprobar y mergear"**.
+5. Los que tocan el negocio aparecen en `factory status`: léelos y aprueba con `factory merge <id> --sha <commit> --human`.

@@ -140,9 +140,10 @@ test('install vendors the runtime: the project runs the factory with nothing ins
   const report = install(repo);
   assert.equal(report.runtime.status, 'installed');
   const cli = path.join(repo, RUNTIME_DIR, 'bin', 'factory.mjs');
-  for (const part of ['bin/factory.mjs', 'src/store.mjs', 'public/index.html', 'hooks/factory-guard.mjs', 'skills/factory-spec/SKILL.md', 'orca-plugin/orca-plugin.json', 'package.json', MARKER]) {
+  for (const part of ['bin/factory.mjs', 'src/store.mjs', 'hooks/factory-guard.mjs', 'skills/factory-spec/SKILL.md', 'package.json', MARKER]) {
     assert.ok(fs.existsSync(path.join(repo, RUNTIME_DIR, part)), part);
   }
+  assert.deepEqual(fs.readdirSync(path.join(repo, RUNTIME_DIR)).sort(), ['.factory-managed', 'bin', 'hooks', 'package.json', 'skills', 'src', 'user-skills'], 'no public/ and no plugin');
   assert.ok(!fs.existsSync(path.join(repo, RUNTIME_DIR, 'test')), 'tests and evals stay out of the project');
 
   const run = (cwd, ...args) => execFileSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8', env: { ...process.env, FACTORY_BOARD: '' } });
@@ -176,4 +177,31 @@ test('install never vendors into the factory itself, nor over a folder it does n
   fs.writeFileSync(path.join(dir, '.prz-factory', 'mine.txt'), 'x');
   assert.equal(install(dir).runtime.status, 'skipped');
   assert.ok(fs.existsSync(path.join(dir, '.prz-factory', 'mine.txt')));
+});
+
+test('install wires session memory: wrapper, rsc/ and the seven events, keeping the user hooks', () => {
+  const dir = tmpRepo();
+  fs.mkdirSync(path.join(dir, '.claude'));
+  fs.writeFileSync(path.join(dir, '.claude', 'settings.json'), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'my-stop.sh' }] }] } }));
+  install(dir);
+  install(dir);
+  assert.ok(fs.existsSync(path.join(dir, '.claude', 'hooks', 'factory-memory.mjs')));
+  assert.ok(fs.existsSync(path.join(dir, '.claude', 'hooks', 'rsc', 'session-memory-adapter.mjs')));
+  const { hooks } = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'settings.json'), 'utf8'));
+  const cmds = Object.values(hooks).flat().flatMap((g) => g.hooks.map((h) => h.command));
+  for (const e of ['start', 'request', 'edit', 'boundary', 'turn', 'compact', 'end']) {
+    assert.equal(cmds.filter((c) => c.endsWith(`factory-memory.mjs" ${e}`)).length, 1, e);
+  }
+  assert.ok(cmds.includes('my-stop.sh'));
+});
+
+test('install leaves alone a .claude/hooks/rsc folder that is not the factory one', () => {
+  const dir = tmpRepo();
+  const own = path.join(dir, '.claude', 'hooks', 'rsc');
+  fs.mkdirSync(own, { recursive: true });
+  fs.writeFileSync(path.join(own, 'mine.mjs'), 'x');
+  const report = install(dir);
+  assert.ok(fs.existsSync(path.join(own, 'mine.mjs')));
+  assert.ok(!fs.existsSync(path.join(own, 'session-memory-adapter.mjs')));
+  assert.match(report.hooks.skipped[0], /not managed by the factory/);
 });

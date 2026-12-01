@@ -2,13 +2,12 @@
   "name": "prz-factory",
   "version": "0.1.0",
   "private": true,
-  "description": "Software factory for coding agents running in Orca, with a local kanban board.",
+  "description": "Software factory for coding agents running in Orca: skills, guard hooks, lanes and a merge gate.",
   "type": "module",
   "bin": {
     "factory": "bin/factory.mjs"
   },
   "scripts": {
-    "board": "node bin/factory.mjs serve",
     "test": "node --test \"test/*.test.mjs\""
   },
   "engines": {

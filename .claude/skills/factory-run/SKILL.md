@@ -30,12 +30,7 @@ re-read it.
 
 Commands: `factory` (CLI, see the `factory-board` skill) and Orca's CLI. Load Orca's orchestration
 guide once per session with `orca skills get orchestration` (on Linux outside Orca: `orca-ide`).
-Pass `--json` everywhere and branch on the result, not on wording.
 
-The web board (`factory serve`) never runs as a background task of your session: those are cut after two
-hours or when Orca restarts. `factory dispatch` opens it in an Orca terminal titled "Tablero web" when no
-serve is alive (event `served`); by hand: `orca terminal create --worktree path:<main checkout>
---title "Tablero web" --command "<cli> serve"`.
 
 ## 1 · Preconditions (once, before the first dispatch)
 
@@ -101,6 +96,9 @@ For each `worker_done` or `escalation`:
 3. After a merge (`🎉`): `factory dispatch` already removes the clean workspaces of cards in done (it reports `🧹 removed workspace`) and the merged branches; run `factory cleanup` only to see what is left.
 4. `factory status --json`: an `inFlight` claim with `stale: true` (older than 3 hours) gets checked
    with `orca orchestration worker-show`; a settled or unknown worker never finished: `factory reclaim`.
+   One with `undispatched: true` (a coordinator claim with no dispatch after 2 minutes: a step died
+   between `worker-start` and recording it) gets looked up in `orca orchestration worker-list`: found,
+   `factory dispatched <id> --as <worker> --dispatch <d>`; not found, `factory release <id>` (`--lens <lens>` for a reviewer).
 
 Then go back to §2: `factory dispatch` releases the finished workers' terminals, stops the ones
 whose round ended, and starts what comes next.
@@ -134,8 +132,7 @@ After every reconcile, read `factory status --json` and tell the user, once per 
   🙋 #12 «<title>» needs your approval to merge
   Why: <the reasons in the card's last [merge] comment>
   Reviewed: <branch> @ <sha> — the whole panel passed it
-  Approve: open the card on the board and press "Aprobar y mergear", or run
-           factory merge 12 --sha <sha> --human
+  Approve: factory merge 12 --sha <sha> --human
   ```
 
 - **`needsYou`** — something is stuck: a spec that needs a decision, a card that failed ten

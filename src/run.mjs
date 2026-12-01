@@ -14,6 +14,8 @@ const LANE_OF = { merge: 'merge', qa: 'qa', building: 'build', spec: 'spec' };
 const ACTIVE = ['spec', 'ready', 'building', 'qa', 'review', 'merge'];
 export const MAX_FAILED_DISPATCHES = 2;
 const STALE_CLAIM_MS = 3 * 60 * 60_000;
+// A coordinator's claim this long without a dispatch: its step died between worker-start and recordDispatch.
+const UNDISPATCHED_MS = 2 * 60_000;
 
 // A worker's name carries the round after the first one (build-8-r3): a worker left over from an
 // earlier round can then never act under the claim of the current one.
@@ -156,7 +158,9 @@ export function status(board, config, repoRoot, now = Date.now()) {
   const counts = Object.fromEntries(store.COLUMNS.map((c) => [c, board.cards.filter((x) => x.column === c).length]));
   const flying = inFlight(board).map(({ card: c, worker, lens, claimedAt, dispatch }) => {
     const age = claimedAt ? now - Date.parse(claimedAt) : null;
-    return { id: c.id, title: c.title, column: c.column, worker, lens, dispatch, ageMinutes: age == null ? null : Math.round(age / 60_000), stale: age != null && age > STALE_CLAIM_MS };
+    // Only names in workerName's shape: a person's own claim (factory start, factory claim) has no dispatch.
+    const undispatched = !dispatch && age > UNDISPATCHED_MS && new RegExp(`^(spec|build|qa|merge|review-\\w+)-${c.id}(-r\\d+)?$`).test(worker);
+    return { id: c.id, title: c.title, column: c.column, worker, lens, dispatch, ageMinutes: age == null ? null : Math.round(age / 60_000), stale: age != null && age > STALE_CLAIM_MS, ...(undispatched && { undispatched }) };
   });
   const why = (c) => c.comments.at(-1)?.text ?? '';
   // Merges the gate held for a person: the requests to approve. The rest of needs-you is a problem.

@@ -77,7 +77,7 @@ factory merge <id> --sha <reviewedSha> --as <your-worker-name> --json
 | Exit | Status | What happened · what you do |
 |---|---|---|
 | 0 | merged | Landed on the base. Report the merged SHA. |
-| 7 | needs-human | The gate moved it to blocked with `needs-you` + `merge-approval`: the user approves it on the board. Your comment is the request they read. Report the reasons. |
+| 7 | needs-human | The gate moved it to blocked with `needs-you` + `merge-approval`: the user approves it with `factory merge <id> --sha <sha> --human`. Your comment is the request they read. Report the reasons. |
 | 6 · 11 | head-moved · panel-incomplete | The branch is not what the panel passed: the gate sent the card back to review. Report it. |
 | 8 | behind | The branch does not contain the base: back to building for a rebase. Report it. |
 | 9 | verify-failed | Verify failed on that commit: back to building with the output. Report it. |

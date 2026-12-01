@@ -52,29 +52,3 @@ test('concurrent CLI processes never lose a write', async () => {
   assert.deepEqual(new Set(board.cards.map((c) => c.id)).size, N);
 });
 
-test('server pushes a change event for each CLI write', { timeout: 15_000 }, async () => {
-  const { createServer } = await import('../src/server.mjs');
-  const file = tmpBoard();
-  const server = createServer({ boardFile: file });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const { port } = server.address();
-  const ctrl = new AbortController();
-  const res = await fetch(`http://localhost:${port}/api/events`, { signal: ctrl.signal });
-  const reader = res.body.getReader();
-  let seen = '';
-  const waitForEvents = async (n) => {
-    while ((seen.match(/event: change/g) || []).length < n) {
-      const { value } = await reader.read();
-      seen += new TextDecoder().decode(value);
-    }
-  };
-  const cli = (...args) =>
-    new Promise((resolve) => spawn(process.execPath, [CLI, ...args], { env: { ...process.env, FACTORY_BOARD: file } }).on('exit', resolve));
-  await cli('add', 'one');
-  await waitForEvents(1);
-  await cli('move', '1', 'ready', '--force');
-  await waitForEvents(2);
-  ctrl.abort();
-  server.close();
-  assert.equal(store.load(file).cards[0].column, 'ready');
-});

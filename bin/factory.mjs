@@ -5,7 +5,6 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import * as store from '../src/store.mjs';
 import { TEMPLATE } from '../src/ticket.mjs';
-import { createServer } from '../src/server.mjs';
 import { install, installUser } from '../src/install.mjs';
 import { doctor } from '../src/doctor.mjs';
 import { loadConfig, repoRoot } from '../src/config.mjs';
@@ -24,7 +23,6 @@ import { listCases, runCase, DEFAULT_AGENT } from '../src/evals.mjs';
 const USAGE = `factory <command> [options]
 
 Board
-  serve [--port 4747]                    Open the board at http://localhost:<port>
   add <title> [--body t | --body-file f] [--label l]... [--blocked-by ids] [--column backlog|spec|ready]
       [--source kind:key [--evidence t]]
                                          New card, in backlog by default. --column spec files a rough idea
@@ -90,7 +88,7 @@ Setup
   doctor                                 Check node, git, Orca, config, board and skills (exit 1 if any fail)
   version, --version                     Print the installed factory version
 
-  --json   machine-readable output (every command except serve)`;
+  --json   machine-readable output`;
 
 // A mistyped option is a usage error (exit 64, like an unknown command), not a crash.
 function parseOptions(config) {
@@ -108,7 +106,6 @@ const { values: opts, positionals } = parseOptions({
   allowPositionals: true,
   options: {
     json: { type: 'boolean' },
-    port: { type: 'string', default: process.env.FACTORY_PORT || '4747' },
     title: { type: 'string' },
     body: { type: 'string' },
     'body-file': { type: 'string' },
@@ -200,40 +197,6 @@ function depsOpt() {
 
 try {
   switch (cmd) {
-    case 'serve': {
-      const port = /^\d+$/.test(opts.port) ? Number(opts.port) : NaN;
-      if (!(port >= 1 && port <= 65535)) {
-        console.error(`error: invalid port "${opts.port}": use a whole number from 1 to 65535 (--port <n> or FACTORY_PORT)`);
-        process.exit(1);
-      }
-      const server = createServer({ boardFile: file, repoRoot: mainCheckout() });
-      server.on('error', (err) => {
-        if (err.code === 'EADDRINUSE') {
-          console.error(`error: port ${port} is already in use; a board is probably already open at http://localhost:${port} (choose another port with --port <n> or FACTORY_PORT)`);
-        } else {
-          console.error(`error: ${err.message}`);
-        }
-        process.exit(1);
-      });
-      server.listen(port,'127.0.0.1', () => {
-        console.log(`board: http://localhost:${port}\nfile:  ${file}`);
-        // The Orca panel reads this to open each repo's board on its real port.
-        // a worker's test server (CLI inside a linked worktree of this repo) must not replace the board
-        const cliDir = fs.realpathSync.native(path.join(import.meta.dirname, '..'));
-        let linked = [];
-        try { linked = worktrees(process.cwd()).slice(1); } catch {}
-        const inside = (w) => {
-          try { const rel = path.relative(fs.realpathSync.native(w.path), cliDir); return !rel.startsWith('..') && !path.isAbsolute(rel); } catch { return false; } // a deleted worktree cannot hold the CLI
-        };
-        if (linked.some(inside)) return;
-        const info = path.join(path.dirname(file), 'serve.json');
-        fs.writeFileSync(info, JSON.stringify({ port, pid: process.pid }));
-        // only remove our own file: a newer serve on the same board may have rewritten it
-        process.on('exit', () => { try { if (JSON.parse(fs.readFileSync(info, 'utf8')).pid === process.pid) fs.rmSync(info, { force: true }); } catch {} });
-        for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));
-      });
-      break;
-    }
     case 'add': {
       if (opts.source !== undefined) {
         const [kind, ...key] = opts.source.split(':');
@@ -408,7 +371,7 @@ try {
         `in flight ${s.inFlight.length}/${typeof s.maxWorkers === 'number' ? s.maxWorkers : Object.entries(s.maxWorkers).map(([a, n]) => `${a} ${n}`).join(' · ')}`,
         ...(s.toStop.length ? ['⛔ to stop (their round is over)', ...s.toStop.map((o) => `  #${o.id} ${o.worker} dispatch ${o.dispatch}`)] : []),
         ...s.inFlight.map((f) => `  #${f.id} ${f.column}${f.lens ? `:${f.lens}` : ''} ${f.worker} ${f.ageMinutes ?? '?'}min${f.stale ? ' ⚠️ stale' : ''}${f.undispatched ? ' ⚠️ no dispatch recorded' : ''}${f.dispatch ? ` dispatch ${f.dispatch}` : ''}`),
-        ...(s.approvals.length ? ['🙋 waiting for your approval (web board, or factory merge <id> --sha <sha> --human)', ...s.approvals.map((a) => `  #${a.id} ${a.title} (${a.branch} @ ${(a.sha || '').slice(0, 8)})`)] : []),
+        ...(s.approvals.length ? ['🙋 waiting for your approval (factory merge <id> --sha <sha> --human)', ...s.approvals.map((a) => `  #${a.id} ${a.title} (${a.branch} @ ${(a.sha || '').slice(0, 8)})`)] : []),
         ...s.panels.map((p) => `  review #${p.id}: ${Object.entries(p.lenses).map(([l, v]) => `${l} ${v}`).join(' · ')}`),
         ...(s.needsYou.length ? ['needs you', ...s.needsYou.map((n) => `  #${n.id} ${n.title} (${n.column})`)] : []),
         ...(s.waitingOnDeps.length ? ['waiting on blockers', ...s.waitingOnDeps.map((w) => `  #${w.id} ← ${w.waitingOn.map((d) => `#${d}`).join(' ')}`)] : []),

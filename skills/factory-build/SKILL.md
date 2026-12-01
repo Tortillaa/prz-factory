@@ -43,8 +43,8 @@ never cuts what the task asks for.
 `Direction` is the confirmation unslop asks the user for: follow it and do not stop to ask again.
 With no Direction on a card that changes a screen, take it from the existing brand and do only
 light-slop polish. **Render the screen and look at it** before you hand off (at most three times,
-as unslop says): in Orca, serve or open it and `orca tab create --url <url>` then `orca screenshot`;
-for the Orca plugin, `orca plugin dev load` a copy and `orca plugin shot`. Reading the code is not
+as unslop says): in Orca, open it and `orca tab create --url <url>` then `orca screenshot`.
+Reading the code is not
 enough: unslop judges what people see. Run unslop's checklist on what you changed. No story
 video and no paid image generation unless the card asks for them. Where unslop and the card differ,
 the card wins; where unslop and ponytail differ inside the card's scope, unslop decides how the

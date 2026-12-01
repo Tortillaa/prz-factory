@@ -174,27 +174,6 @@ test('CLI: an idea goes to spec as free text, plan and status know the new lanes
   assert.match(json(cli('claim', '1', '--lens', 'qa', '--as', 'r')).error, /reviewers work on cards in review/);
 });
 
-test('web API: an idea is filed in spec as free text, and the board lists the review lenses', async () => {
-  const { createServer } = await import('../src/server.mjs');
-  const dir = tmp('factory-web-');
-  const server = createServer({ boardFile: path.join(dir, 'board.json'), repoRoot: dir });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const base = `http://localhost:${server.address().port}`;
-  const post = (p, body) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(async (r) => ({ code: r.status, body: await r.json() }));
-  try {
-    const idea = await post('/api/cards', { title: 'idea', body: 'en mis palabras', column: 'spec' });
-    assert.deepEqual([idea.code, idea.body.column, idea.body.body], [201, 'spec', 'en mis palabras']);
-    assert.equal((await post('/api/cards', { title: 'sin spec', body: 'x', column: 'ready' })).code, 400);
-    assert.equal((await post('/api/cards', { title: 'x', column: 'done' })).code, 400);
-    const board = await (await fetch(`${base}/api/board`)).json();
-    assert.deepEqual(board.lenses, ['qa', 'security', 'code', 'ops']);
-    assert.ok(board.columns.includes('spec'));
-    assert.deepEqual(board.cards.map((c) => c.column), ['spec']);
-  } finally {
-    server.close();
-  }
-});
-
 test('needs-human holds a merge even when the project lists other labels', () => {
   const policy = { ...DEFAULTS.merge, humanLabels: ['billing'] };
   assert.deepEqual(humanReasons({ body: GOOD_BODY, labels: ['feature', 'needs-human'] }, 1, policy), ['label needs-human']);

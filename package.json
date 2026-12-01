@@ -8,7 +8,6 @@
     "factory": "bin/factory.mjs"
   },
   "scripts": {
-    "board": "node bin/factory.mjs serve",
     "test": "node --test \"test/*.test.mjs\""
   },
   "engines": {

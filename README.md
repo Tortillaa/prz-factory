@@ -83,13 +83,7 @@ El agente copia la fábrica dentro del proyecto y te guía por la configuración
 
 **3. Commitea** `.prz-factory/`, `.claude/` y `factory.config.json`. Cada agente trabaja en un worktree nuevo y los necesita.
 
-**4. Arranca:**
-
-```sh
-node .prz-factory/bin/factory.mjs serve     # el tablero, en http://localhost:4747
-```
-
-Pide un cambio al agente del IDE en el chat (skill `factory-intake`) y, en una sesión de Claude Code dentro de Orca, pide `/factory-run` ("arranca la fábrica").
+**4. Arranca:** pide un cambio al agente del IDE en el chat (skill `factory-intake`) y, en una sesión de Claude Code dentro de Orca, pide `/factory-run` ("arranca la fábrica").
 
 ## Uso diario
 
@@ -99,8 +93,8 @@ A partir de aquí, `factory` es `node .prz-factory/bin/factory.mjs`. Para teclea
 |---|---|
 | Pedir un cambio | díselo al agente del IDE en el chat: la skill `factory-intake` redacta la tarjeta, te pregunta lo que el código no decide y la crea en Ready |
 | Poner la fábrica a trabajar | `/factory-run` en una sesión de Claude Code dentro de Orca |
-| Ver qué pasa | el tablero (`factory serve`), o `factory status` |
-| Aprobar un merge que te espera | la franja de solicitudes del tablero → "Aprobar y mergear", o `factory merge <id> --sha <sha> --human` |
+| Ver qué pasa | `factory status` |
+| Aprobar un merge que te espera | `factory merge <id> --sha <sha> --human` |
 | Contestar una pregunta de un agente | un comentario en la tarjeta, y arrástrala de vuelta a su columna |
 | Ver cuánto ha costado | `factory report`: workers y minutos por rol, modelo y tarjeta |
 | Parar | pide "stop" al coordinador |
@@ -131,7 +125,7 @@ El clon va dentro del proyecto para que el guard `delete-outside` deje borrarlo.
 
 | Carpeta o archivo | Qué es |
 |---|---|
-| `.prz-factory/` | El CLI, el tablero web, los guards, las skills y el plugin de Orca |
+| `.prz-factory/` | El CLI, los guards y las skills |
 | `.claude/skills/` | Las skills que leen los agentes (Claude Code y Grok) |
 | `.claude/hooks/` y `.claude/settings.json` | Los guards de seguridad |
 | `factory.config.json` | La configuración del proyecto |
@@ -171,7 +165,6 @@ Cada regla la hace cumplir el código, no la buena voluntad del agente. `factory
 | El mínimo código que resuelve la tarjeta; el que no debería existir se devuelve | skills `ponytail` y `ponytail-review` |
 | Una pantalla no sale con aspecto de "hecha por IA" (degradados morados, brillos, emojis, textos que gritan): sigue la dirección de la tarjeta | skill `unslop`, en el Spec Writer, el Builder y la lente `code` |
 | Un cambio de pantalla se entrega con una línea `Design:` y una captura de lo que se vio (o `--no-screenshot` y el motivo), y la lente `code` lo aprueba diciendo cómo lo miró | `handoff` y `verdict` en `src/lanes.mjs`, `ui.paths` en `factory.config.json` |
-| El tablero web se arranca siempre en una terminal de Orca ("Tablero web"), nunca como tarea en segundo plano de la sesión del agente, que se corta a las dos horas o al reiniciar Orca | `factory dispatch` (`src/dispatch.mjs`): al empezar cada paso abre la terminal si no hay un `serve.json` con un pid vivo |
 | Commits y comentarios en un formato único, con evidencias | `skills/factory-board/references/writing-standard.md` |
 | Un agente que ya no se usa se elimina solo: su terminal al terminar su trabajo y su workspace cuando la tarjeta llega a Done, sin depender del coordinador | `factory dispatch` (`src/dispatch.mjs`), `findLeftovers` en `src/cleanup.mjs` |
 | Cada agente se llama en Orca como el rol que asume (`Builder #N`, `Reviewer qa #N`, `Agente de merge #N`…), también cuando comparte workspace con otro rol | `roleTitle` en `src/run.mjs`, `factory dispatch` (`src/dispatch.mjs`) |
@@ -224,20 +217,6 @@ Cada rol carga la suya (ver [Roles de agentes](#roles-de-agentes)): `factory-run
 | `factory-onboard` | Tú, con un agente | Configurar la fábrica en un proyecto, o repararla si `doctor` falla |
 | `prz-factory-init` | Tú, con un agente, en cualquier repo | Traer la fábrica a un proyecto o actualizarla. Vive en `user-skills/` y se instala una vez por máquina con `factory install --user` |
 
-## Plugin para Orca
-
-La forma principal de usar el tablero desde Orca: un panel en la barra lateral derecha con el tablero de cada repo abierto, en vivo. Arriba, **Te esperan** (aprobar un merge retenido, contestar a una tarjeta que pide algo) y **En marcha** (cada tarjeta con el riel de estaciones spec · build · review · merge, las lentes de review y el rol de quien la tiene), **Cola** en el orden en que saldrá y **Hecho**, sin las nueve columnas. `factory serve` es la alternativa, en el navegador. El panel es un cliente más del tablero, como la web: su worker atiende `card.get`, `card.add`, `card.edit`, `card.move`, `card.comment` y `card.approve` ejecutando el CLI de cada repo, así que el lint, los bloqueos y el merge gate siguen siendo los mismos y el plugin nunca escribe `board.json`.
-
-Se instala una vez por máquina, desde cualquier proyecto que tenga la fábrica. Como el plugin ejecuta su propio proceso de Node, Orca pide tu aprobación: el primer comando enseña lo que podrá hacer y una huella `ap1-…`, y el segundo lo instala con esa huella.
-
-```sh
-orca plugin install .prz-factory/orca-plugin
-orca plugin install .prz-factory/orca-plugin --approve ap1-<la huella que te ha dado>
-orca plugin open local.prz-factory-board --panel board
-```
-
-Si actualizas la fábrica y el plugin ha cambiado, la huella cambia y Orca pide aprobarlo de nuevo. Más detalle en [orca-plugin/README.md](orca-plugin/README.md).
-
 ## Desarrollo
 
 ```sh
@@ -245,7 +224,6 @@ npm test                                   # suite completa (Node test runner)
 node --test --test-name-pattern "<nombre>" "test/*.test.mjs"
 node bin/factory.mjs install .             # tras tocar skills/ u hooks/: refresca las copias de .claude/
 node bin/factory.mjs eval [caso]           # evals de skills con un agente real (usa tu cuenta)
-cd orca-plugin && orca plugin test .
 ```
 
 Los cambios llegan a `main` por pull request; CI ejecuta `npm test` en Linux, macOS y Windows con Node 22 y 24. El guard `protected-push` impide el push directo a `main` desde una sesión de agente. Lo que se mergea en `main` es la versión que recibe cada proyecto al instalar o actualizar.

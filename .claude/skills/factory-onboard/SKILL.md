@@ -45,7 +45,7 @@ setup (only `factory-run` needs it): say so.
 
 ## 3 · What install did
 
-It copied the factory's own runtime into `.prz-factory/` (the CLI, the web board, the guard
+It copied the factory's own runtime into `.prz-factory/` (the CLI, the guard
 hook and the skills: commit it, every worker worktree needs it), the skills and the guard hooks into `.claude/`, and wrote `factory.config.json` with a guess
 for `baseBranch` and `verify` when it does not exist. A `skipped` skill means the user has their
 own skill with that name: tell them, never overwrite it. Invalid `.claude/settings.json`: show the
@@ -106,4 +106,4 @@ Show `git status` and offer to commit `.prz-factory/`, `.claude/`, `factory.conf
 guards if they are committed. Commit only when the user says yes.
 
 Then offer the next step: write a first card with `factory-lint` (or `factory add` + the template),
-open the board with `factory serve`, and drain it with `factory-run`.
+and drain it with `factory-run`.

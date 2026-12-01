@@ -84,7 +84,7 @@ rm -rf .prz-factory-src      # en PowerShell: Remove-Item -Recurse -Force .prz-f
 
 A partir de aquí, el comando de la fábrica es `node .prz-factory/bin/factory.mjs`. En esta guía se escribe `factory` para abreviar: si quieres teclear solo `factory`, ejecuta `npm link` dentro de `.prz-factory`. Comprueba que todo está bien con `node .prz-factory/bin/factory.mjs doctor`.
 
-Para actualizar la fábrica a su última versión, pide "actualiza prz-factory" o repite las tres líneas de la instalación: reemplaza `.prz-factory/` y las skills, y no toca tu configuración.
+Para actualizar la fábrica a su última versión, ejecuta `factory update` (`factory doctor` avisa cuando hay una versión nueva), pide "actualiza prz-factory" o repite las tres líneas de la instalación: reemplaza `.prz-factory/` y las skills, y no toca tu configuración.
 
 ### Paso 3. Ajusta `factory.config.json`
 

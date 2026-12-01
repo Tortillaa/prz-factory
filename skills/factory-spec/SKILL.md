@@ -86,7 +86,7 @@ data loss, security, accessibility, anything the user explicitly asked for. Writ
 out, and why, in one `- **Not doing:**` line under Context, so the builder and the reviewers do
 not add it back.
 
-**When the card changes a screen** (HTML, CSS, components, the board web page or the Orca panel),
+**When the card changes a screen** (HTML, CSS, components),
 also load the `unslop` skill (if it is not installed, read `../unslop/SKILL.md`) and do its first
 steps for the builder, who will not stop to ask: audit the screen with `references/signs.md` and
 decide how much it needs (heavy slop, light slop or none). Then write unslop's five-line direction
@@ -179,7 +179,7 @@ factory handoff <id> blocked --lane spec --as <name> --text-file <comment.md> --
 
 **Block** with 🙋 when a decision is missing, the idea contradicts the code, or it is already done.
 Write the fewest questions that settle it, each with the options you see and the one you
-recommend. The user answers on the board and moves the card back to `spec`.
+recommend. The user answers with `factory comment` and moves the card back to `spec`.
 
 ## Never
 

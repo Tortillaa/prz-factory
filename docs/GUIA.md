@@ -26,7 +26,7 @@ En cada paso, el agente carga la skill **ponytail** y trabaja como un desarrolla
 
 Nunca recorta la validación, el manejo de errores que evita perder datos, la seguridad ni nada que hayas pedido tú.
 
-Tú solo haces dos cosas: **mandar ideas** y **responder a las solicitudes** que te llegan al tablero. Todo lo demás lo hacen agentes, cada uno en su propio worktree de Orca.
+Tú solo haces dos cosas: **mandar ideas** y **responder a las solicitudes** que te llegan (`factory status`). Todo lo demás lo hacen agentes, cada uno en su propio worktree de Orca.
 
 | Quién | Qué hace | Qué no hace nunca |
 |---|---|---|
@@ -221,7 +221,7 @@ Qué haces:
 2. Lee los comentarios de los reviewers (`review:qa`, `review:security`, `review:code`, `review:ops`).
 3. Si quieres ver el código: `git diff main...<rama>`.
 4. Para aprobar: `factory merge <id> --sha <commit> --human`.
-5. Si no lo apruebas, escribe por qué en un comentario y arrastra la tarjeta a **BUILDING** (para que lo cambien) o a **BACKLOG** (para aparcarla).
+5. Si no lo apruebas, escribe por qué con `factory comment <id> "<texto>"` y mueve la tarjeta con `factory move <id> building` (para que lo cambien) o `factory move <id> backlog` (para aparcarla).
 
 La aprobación queda fijada al commit que revisaste: si alguien añade commits después, el merge se niega.
 
@@ -231,9 +231,9 @@ Un agente no puede seguir sin una decisión tuya. Lo habitual es que el **Spec W
 
 Qué haces:
 
-1. Pulsa la solicitud y lee la pregunta en el último comentario.
-2. Contesta con un **comentario** en la tarjeta.
-3. Arrastra la tarjeta de vuelta a la columna donde estaba: a **SPEC** si preguntaba el Spec Writer, a **BUILDING** si preguntaba el Builder.
+1. Abre la tarjeta (`factory show <id>`) y lee la pregunta en el último comentario.
+2. Contesta con un comentario: `factory comment <id> "<respuesta>"`.
+3. Devuelve la tarjeta a la columna donde estaba con `factory move <id> <columna>`: `spec` si preguntaba el Spec Writer, `building` si preguntaba el Builder.
 
 La fábrica la recoge en el siguiente ciclo, con tu respuesta.
 
@@ -254,11 +254,11 @@ factory cleanup --apply    # lo borra
 
 | Quiero… | Haz |
 |---|---|
-| Ver el estado sin abrir la web | `factory status` |
+| Ver el estado | `factory status` |
 | Parar la fábrica | Di "stop" al coordinador |
-| Escribir yo la tarjeta completa, sin Spec Writer | "+ Nueva tarjeta" en BACKLOG, o pide a Claude "escribe una tarjeta para…" (skill `factory-lint`), y muévela a READY |
-| Que una idea no se trabaje todavía | Déjala en **BACKLOG**: la fábrica nunca coge nada de ahí. Arrástrala a SPEC cuando quieras |
-| Cambiar la prioridad | Arrastra las tarjetas dentro de la columna: se trabajan de arriba abajo |
+| Escribir yo la tarjeta completa, sin Spec Writer | `factory add` en BACKLOG, o pide a Claude "escribe una tarjeta para…" (skill `factory-lint`), y muévela a READY |
+| Que una idea no se trabaje todavía | Déjala en **BACKLOG**: la fábrica nunca coge nada de ahí. Muévela a SPEC con `factory move <id> spec` cuando quieras |
+| Cambiar la prioridad | `factory move <id> <columna> --before <otra>`: dentro de la columna se trabajan de arriba abajo |
 | Que una tarjeta espere a otra | Edítala y pon el número de la otra en "Bloqueada por" |
 | Buscar problemas en el código y convertirlos en tarjetas | Pide a Claude "busca problemas" (skill `factory-collect`). Llegan a BACKLOG; mueve a SPEC las que quieras |
 | Probar algo que ya está en `main`, sin construir nada | Una tarjeta con la etiqueta `qa`: un agente la prueba y abre una idea por cada fallo |
@@ -274,7 +274,7 @@ factory cleanup --apply    # lo borra
 |---|---|
 | Una tarjeta rebota entre BUILDING y REVIEW | A la décima ronda fallida pasa sola a BLOCKED con una solicitud. Lee los hallazgos: suele faltar una decisión en la tarjeta. |
 | Una tarjeta está en BLOCKED y no sé por qué | Ábrela: el último comentario lo explica. |
-| Tu checkout de `main` tenía cambios sin commitear y la tarjeta pasó de MERGE a BLOCKED | Haz commit o stash y arrastra la tarjeta otra vez a MERGE: aterriza el mismo commit revisado. |
+| Tu checkout de `main` tenía cambios sin commitear y la tarjeta pasó de MERGE a BLOCKED | Haz commit o stash y mueve la tarjeta otra vez a MERGE (`factory move <id> merge`): aterriza el mismo commit revisado. |
 | Un agente se ha quedado colgado | `factory status` marca los claims viejos con ⚠️. Di "status" al coordinador, o libérala con `factory reclaim <id>`. |
 | `factory doctor` falla | Sigue la línea `→` que acompaña a cada fallo. |
 | Un agente se para con "hit its session limit" | Se ha acabado la cuota de ese agente. El coordinador te dice a qué hora se renueva; cuando quieras seguir, díselo y reintenta el mismo trabajo (o pásalo a otro agente con `agents`). |
@@ -289,4 +289,4 @@ factory cleanup --apply    # lo borra
 2. Contesta lo que te pregunte.
 3. `/factory-run` en una sesión de Claude Code dentro de Orca.
 4. Los cambios pequeños llegan solos a `main`.
-5. Los que tocan el negocio aparecen en la franja de solicitudes: léelos y pulsa **"Aprobar y mergear"**.
+5. Los que tocan el negocio aparecen en `factory status`: léelos y aprueba con `factory merge <id> --sha <commit> --human`.

@@ -132,8 +132,7 @@ After every reconcile, read `factory status --json` and tell the user, once per 
   🙋 #12 «<title>» needs your approval to merge
   Why: <the reasons in the card's last [merge] comment>
   Reviewed: <branch> @ <sha> — the whole panel passed it
-  Approve: open the card on the board and press "Aprobar y mergear", or run
-           factory merge 12 --sha <sha> --human
+  Approve: factory merge 12 --sha <sha> --human
   ```
 
 - **`needsYou`** — something is stuck: a spec that needs a decision, a card that failed ten

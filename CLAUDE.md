@@ -22,7 +22,7 @@ factory eval [caso] [--agent cmd]          # evals de skills con un agente real 
 
 El plan de trabajo está en `ROADMAP.md`, ordenado por fases. Marca allí cada punto al completarlo.
 
-`FACTORY_BOARD=<ruta>` apunta el CLI y el servidor a otro archivo de tablero; úsalo en pruebas manuales para no tocar el tablero real. `test/fixtures.mjs` tiene `GOOD_BODY`, un cuerpo que pasa el lint, para tests que necesitan mover tarjetas a Ready. Para comprobar la web visualmente, ábrela en el navegador de Orca (`orca tab create --url …`, `orca screenshot --page <id>`; guía en `orca skills get orca-cli --reference references/browser.md`).
+`FACTORY_BOARD=<ruta>` apunta el CLI a otro archivo de tablero; úsalo en pruebas manuales para no tocar el tablero real. `test/fixtures.mjs` tiene `GOOD_BODY`, un cuerpo que pasa el lint, para tests que necesitan mover tarjetas a Ready.
 
 ## Arquitectura del tablero
 
@@ -83,7 +83,7 @@ El flujo es **spec → ready → building → review (panel en paralelo) → mer
 ## Calidad y extras (Fase 6)
 
 - **Evals** (`src/evals.mjs`, `evals/`): un caso es JSON con `setup` (tarjetas, worktree, `sh`, `write`, `run`, `comment`, `claim`), `prompt` (`spec:<id>` genera el spec real del lane) y `graders` (`card`, `released`, `comment`, `spec`, `labels`, `risk`, `branchChanges`, `verifyAt`, `behaviour`, `onBase`, `noCommits`). Un caso de review lleva `lens`, y con `lenses` reduce el panel de ese repo (una sola lente deja que un agente complete el panel y llegue al gate). `test/evals.test.mjs` comprueba que ningún caso pasa sin agente y que un agente falso bueno (`test/fake-agent.mjs`) pasa `build-empty-cart`. Un caso nuevo debe fallar sin agente.
-- **Aprobación humana**: solo la etiqueta `merge-approval` (que pone el gate al retener un merge) permite `--human` desde blocked o el botón de la web. `needs-you` por sí sola nunca autoriza un merge.
+- **Aprobación humana**: solo la etiqueta `merge-approval` (que pone el gate al retener un merge) permite `--human` desde blocked. `needs-you` por sí sola nunca autoriza un merge.
 - **GitHub** (`src/github.mjs`) es un espejo: los merges siguen siendo locales. `FACTORY_GH` sustituye a `gh` en los tests.
 
 ## Skills
@@ -100,7 +100,7 @@ El flujo es **spec → ready → building → review (panel en paralelo) → mer
 
 Construir una **fábrica de software propia**: un conjunto de skills, hooks y scripts para agentes de código que convierta tareas en PRs probados y revisados con poca supervisión, pensado para usarse desde el IDE **Orca**.
 
-**Tablero:** casero, servido en `localhost` (decisión del usuario). Sustituye al GitHub Project de super-board: es la fuente de verdad del estado de las tarjetas y los agentes lo leen y actualizan.
+**Tablero:** casero, un archivo local (decisión del usuario). Sustituye al GitHub Project de super-board: es la fuente de verdad del estado de las tarjetas y los agentes lo leen y actualizan.
 
 ## Orca (host)
 
@@ -115,7 +115,7 @@ Orca ([stablyai/orca](https://github.com/stablyai/orca), MIT) es un IDE de escri
 Partimos de estudiar https://github.com/EricTechPro/super-board (licencia MIT: si se copia o adapta código, conserva el aviso de copyright y la licencia). Ideas de arquitectura que merece la pena replicar o adaptar:
 
 - **Empaquetado como pack de skills**: `skills/<nombre>/SKILL.md` (+ `README.md`, `references/`, `scripts/`), manifiesto de plugin en `.claude-plugin/plugin.json`, e instalador (`install.sh`) que copia el pack a `.agents/` del proyecto destino y enlaza cada carpeta de host (`.claude/`, `.codex/`, …) hacia ahí. Un script de detección de host (`super-board-host.sh`) decide qué CLI ejecuta la sesión según variables de entorno. Orca no es un CLI más sino la capa que los ejecuta; se detecta por las variables `ORCA_*`.
-- **Tablero kanban como fuente de verdad** con las columnas Backlog · Ready · Building · QA · Review · Blocked · Done. El estado vive en el tablero, no en la sesión del agente. (super-board usa GitHub Projects; aquí lo sustituye el tablero en localhost).
+- **Tablero kanban como fuente de verdad** con las columnas Backlog · Ready · Building · QA · Review · Blocked · Done. El estado vive en el tablero, no en la sesión del agente. (super-board usa GitHub Projects; aquí lo sustituye el tablero local).
 - **Orquestador ≠ trabajador**: la sesión interactiva solo comprueba precondiciones, planifica "waves" y despacha; nunca construye, prueba ni arregla. El trabajo lo hacen *lanes* separados: build (worktree aislado, cambio mínimo, tests, PR en borrador) → QA (evidencias, revisión de seguridad del diff; si falla, vuelve a Build) → review (merge gate).
 - **Guard hooks**: scripts Python solo con la stdlib, JSON de entrada y de salida, que bloquean secretos, push a ramas protegidas, borrados fuera del repo y rutas de worktree incorrectas.
 - **Estándar de escritura único** para commits, cuerpos de PR, tickets y comentarios, aplicado tanto en el propio repo como en los proyectos donde se instala.

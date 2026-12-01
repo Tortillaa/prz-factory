@@ -2,54 +2,46 @@
 
 Objetivo final: mandas una idea al tablero y la fábrica la devuelve como un cambio redactado, construido, revisado por un panel de expertos y mergeado (o esperando tu aprobación si toca el negocio), ejecutando los agentes en Orca.
 
-Cada fase indica de qué parte de [super-board](https://github.com/EricTechPro/super-board) (MIT) sale (la "ingeniería inversa") y qué cambia aquí. Las diferencias de fondo son tres:
-
-| super-board | prz-factory |
-|---|---|
-| GitHub Project como tablero | Tablero propio en localhost (`.git/factory/board.json`) |
-| Workers con el Workflow tool de Claude Code o `claude -p` | Workers de Orca (`orca orchestration worker-start`), cada uno en su worktree |
-| PRs y merge en GitHub | Local primero: rama por tarjeta y merge a la rama base desde el gate de revisión; los PRs de GitHub son opcionales y llegan después |
-
 Scripts en Node (sin Python, sin dependencias) para tener un solo runtime.
 
 ---
 
 ## Fase 0 · Fundaciones ✅
 
-- [x] Tablero en localhost, CLI `factory`, skill `factory-board`, tests (`d806263`)
+- [x] Tablero local, CLI `factory`, skill `factory-board`, tests (`d806263`)
 - [x] `.gitattributes` con finales de línea LF
 - [x] `factory.config.json`: rama base, ramas protegidas y `verify` (comandos que prueban el build; los usa el merge gate)
-- [x] `factory install [destino]`: copia los skills a `<destino>/.claude/skills/` (solo pisa los que gestiona la fábrica) y crea el config si falta. *Origen: `install.sh`.*
-- [x] `factory doctor`: comprueba node, git, Orca, config, tablero y skills instalados. *Origen: `super-board-setup.py check`.*
+- [x] `factory install [destino]`: copia los skills a `<destino>/.claude/skills/` (solo pisa los que gestiona la fábrica) y crea el config si falta.
+- [x] `factory doctor`: comprueba node, git, Orca, config, tablero y skills instalados.
 
 ## Fase 1 · Tablero v2: la tarjeta como contrato ✅
 
-- [x] Formato de tarjeta: Problem · Context · Fix · Acceptance Criteria · Risk (las dependencias van en el campo `blockedBy`, no en el cuerpo). `factory lint` aplica los criterios deterministas de `lint.md`: secciones, checklist, palabras vagas, huecos de plantilla, TODO/etc. y nivel de riesgo. Una tarjeta con errores no entra en Ready. *Origen: `ticket-format.md`, `lint.md`.*
+- [x] Formato de tarjeta: Problem · Context · Fix · Acceptance Criteria · Risk (las dependencias van en el campo `blockedBy`, no en el cuerpo). `factory lint` aplica los criterios deterministas de `lint.md`: secciones, checklist, palabras vagas, huecos de plantilla, TODO/etc. y nivel de riesgo. Una tarjeta con errores no entra en Ready.
 - [x] Dependencias (`blockedBy: [ids]`, sin ciclos): una tarjeta no sale de Ready hacia trabajo hasta que sus dependencias están en Done. `factory next` da la cola.
-- [x] Labels que enrutan: `qa` se salta Building; `bug` y `feature` (o sin label) se construyen. *Origen: "Lanes and label routing".*
+- [x] Labels que enrutan: `qa` se salta Building; `bug` y `feature` (o sin label) se construyen.
 - [x] Orden manual dentro de cada columna (arrastrar para reordenar = prioridad; `move --before`).
 - [x] Campos de ejecución en la tarjeta (`run`): rama, worktree, commit revisado, worker de Orca.
 - [x] Web: editar tarjeta (título, cuerpo, labels, dependencias), crear tarjetas desde la plantilla, avisos de lint y de bloqueo.
-- [x] Los criterios de lint que requieren juicio (ambigüedad, tamaño, título y cuerpo que no cuadran, decisiones que faltan) están en el skill `factory-lint` (Fase 5), que pregunta al usuario como el `lint` interactivo de super-board.
+- [x] Los criterios de lint que requieren juicio (ambigüedad, tamaño, título y cuerpo que no cuadran, decisiones que faltan) están en el skill `factory-lint` (Fase 5), que pregunta al usuario.
 
 ## Fase 2 · Lanes: build, QA y review ✅
 
 Un skill por lane, sobre tres comandos comunes: `factory start` (claim y checkout en el worktree del worker), `factory verify` y `factory handoff` (comentario, move y release en una sola escritura; cada lane solo puede pasar la tarjeta a columnas concretas).
 
-- [x] `factory-build`: rama `factory/<id>-<slug>`, cambio mínimo seguro con tests primero, commit, pasa a QA. Nunca mergea. *Origen: `super-build`.*
-- [x] `factory-qa`: ejecuta `verify`, registro de qué test cubre cada criterio de aceptación, casos límite, "test the tests" y pasada de seguridad sobre el diff. Si algo falla, vuelve a Building con el motivo. Trabaja en detached y nunca commitea. *Origen: `super-qa`, `pr-security-review`.*
-- [x] `factory-review`: primero su propia pasada (hipótesis antes de leer al builder), recuerda los hallazgos R1… de rondas anteriores y pasa por el merge gate. *Origen: `super-review`.*
-- [x] `factory merge <id> --sha <revisado>` (merge gate): mutex, tarjeta en Review, head = commit revisado, rama que contiene la base, política de merge humano (riesgo High, labels sensibles, diff > `merge.maxLines`), `verify` sobre ese commit exacto y fast-forward de la base (sigue el checkout donde esté la base). Mueve la tarjeta según el resultado; exit codes 0/6/7/8/9/10. *Origen: `super-board-merge-gate.sh`.*
-- [x] Formato de commits, comentarios de lane y tabla de hallazgos en `skills/factory-board/references/writing-standard.md`. *Origen: `writing-standard.md`.*
+- [x] `factory-build`: rama `factory/<id>-<slug>`, cambio mínimo seguro con tests primero, commit, pasa a QA. Nunca mergea.
+- [x] `factory-qa`: ejecuta `verify`, registro de qué test cubre cada criterio de aceptación, casos límite, "test the tests" y pasada de seguridad sobre el diff. Si algo falla, vuelve a Building con el motivo. Trabaja en detached y nunca commitea.
+- [x] `factory-review`: primero su propia pasada (hipótesis antes de leer al builder), recuerda los hallazgos R1… de rondas anteriores y pasa por el merge gate.
+- [x] `factory merge <id> --sha <revisado>` (merge gate): mutex, tarjeta en Review, head = commit revisado, rama que contiene la base, política de merge humano (riesgo High, labels sensibles, diff > `merge.maxLines`), `verify` sobre ese commit exacto y fast-forward de la base (sigue el checkout donde esté la base). Mueve la tarjeta según el resultado; exit codes 0/6/7/8/9/10.
+- [x] Formato de commits, comentarios de lane y tabla de hallazgos en `skills/factory-board/references/writing-standard.md`.
 - [x] Revisión: contador de rebotes en el store (la décima ronda fallida pasa a blocked con `needs-you`; antes era la cuarta, ver Fase 15), las tarjetas `qa` se cierran por el gate sin merge, y el exit 10 libera la tarjeta.
 - [x] Aprobar merges humanos desde la web: botón "Aprobar y mergear" y `POST /api/cards/:id/approve` (Fase 6).
 
 ## Fase 3 · Orquestador sobre Orca ✅
 
-- [x] Skill `factory-run`: lee la cola, reserva cada tarjeta con un claim antes de despachar, lanza un worker de Orca por tarjeta y lane con el spec que genera `factory spec` y termina su turno. Cuando Orca le despierta, reconcilia el tablero y despacha lo siguiente. *Origen: `run-workflow.md`, `super-board-wave.js`.*
+- [x] Skill `factory-run`: lee la cola, reserva cada tarjeta con un claim antes de despachar, lanza un worker de Orca por tarjeta y lane con el spec que genera `factory spec` y termina su turno. Cuando Orca le despierta, reconcilia el tablero y despacha lo siguiente.
 - [x] Un worktree por tarjeta: build lo crea (`new-top-level`), y QA y review lo reutilizan (`path:`). Así el setup del repo corre una vez y el merge gate encuentra el commit exacto limpio para verificar.
 - [x] Regla de oro: el orquestador nunca construye, prueba ni arregla; solo despacha y reporta.
-- [x] `factory status` (snapshot de solo lectura, con claims colgados) y `factory stop` (libera los claims y lista los dispatches que hay que parar). *Origen: `status.md`, `stop.md`.*
+- [x] `factory status` (snapshot de solo lectura, con claims colgados) y `factory stop` (libera los claims y lista los dispatches que hay que parar).
 - [x] Límite de workers simultáneos (`maxWorkers`): `factory plan` solo llena los huecos libres, terminando trabajo (review, qa) antes de empezar más.
 - [x] Recuperación: `factory reclaim` libera una tarjeta cuyo worker terminó sin traspasarla; a la segunda, blocked con `needs-you`.
 - [x] Probado de verdad: la tarjeta #1 (`factory --version`) recorrió build → qa → review → merge con workers de Orca y aterrizó en `main` (`58d0552`).
@@ -57,28 +49,28 @@ Un skill por lane, sobre tres comandos comunes: `factory start` (claim y checkou
 
 ## Fase 4 · Guard hooks ✅
 
-Un único script autocontenido (`hooks/factory-guard.mjs`, sin imports de `src/`) que `factory install` copia a `.claude/hooks/` y cablea en `.claude/settings.json` sin tocar los hooks del usuario. Recibe JSON por stdin; sale con 2 y un motivo para bloquear. *Origen: `hooks/`.*
+Un único script autocontenido (`hooks/factory-guard.mjs`, sin imports de `src/`) que `factory install` copia a `.claude/hooks/` y cablea en `.claude/settings.json` sin tocar los hooks del usuario. Recibe JSON por stdin; sale con 2 y un motivo para bloquear.
 
 - [x] `secrets`: bloquea leer o escribir `.env*` (menos `.env.example` y similares), claves, `id_rsa`, credenciales; en Bash/PowerShell solo con verbos que leen (`cat`, `Get-Content`, `curl -d @…`).
 - [x] `key-literals`: bloquea escribir claves con pinta de reales (Anthropic, OpenAI, AWS, GitHub, Slack, Google, Stripe, claves privadas).
 - [x] `protected-push`: force-push a ramas protegidas, bloqueado para todos; en worktrees de workers además commit, push, switch, `branch -f` o `update-ref` sobre la base. El checkout de la persona trabaja con normalidad.
 - [x] `delete-outside`: borrados recursivos (`rm -r`, `Remove-Item -Recurse`, `rd /s`) solo dentro del proyecto o de la carpeta temporal; nunca el proyecto entero ni el home.
-- [x] `factory cleanup [--apply]`: worktrees `factory-<id>`, ramas `factory/*` y `<usuario>/factory-<id>` de tarjetas ya terminadas, solo si están mergeadas y sin ningún cambio (ni archivos sin trackear), y las carpetas temporales de verify. Usa `orca worktree rm` si Orca está. Al iniciar sesión, un hook solo avisa (no borra). *Origen: `cleanup-wt.py`.*
+- [x] `factory cleanup [--apply]`: worktrees `factory-<id>`, ramas `factory/*` y `<usuario>/factory-<id>` de tarjetas ya terminadas, solo si están mergeadas y sin ningún cambio (ni archivos sin trackear), y las carpetas temporales de verify. Usa `orca worktree rm` si Orca está. Al iniciar sesión, un hook solo avisa (no borra).
 - [x] Probado en vivo: el hook bloqueó una lectura de `.env` en esta misma sesión, y `cleanup --apply` limpió el worktree y las ramas de la tarjeta #1 también en Orca.
 - [x] Revisión: `doctor` comprueba que los guards estén cableados; las copias instaladas se commitean en este repo (los workers en worktrees nuevos las necesitan) y un test vigila que coincidan con la fuente.
 
 ## Fase 5 · Entrada de trabajo y onboarding ✅
 
-- [x] Skill `factory-onboard`: doctor, install, demostrar `verify` ejecutándolo (y proponer los comandos del CI del proyecto si falla), política de merge, bloque para agentes, commit con permiso. *Origen: `onboard.md`.*
-- [x] `factory agents-md`: bloque gestionado entre marcadores en `CLAUDE.md` (o `AGENTS.md`) con las reglas del proyecto; nunca toca el resto del archivo. *Origen: `agents-md-block.md`.*
+- [x] Skill `factory-onboard`: doctor, install, demostrar `verify` ejecutándolo (y proponer los comandos del CI del proyecto si falla), política de merge, bloque para agentes, commit con permiso.
+- [x] `factory agents-md`: bloque gestionado entre marcadores en `CLAUDE.md` (o `AGENTS.md`) con las reglas del proyecto; nunca toca el resto del archivo.
 - [x] Detección de `verify` para npm/pnpm/yarn/bun, Cargo, Go, Python y Makefile.
-- [x] Skill `factory-collect` + `factory add --source <tipo>:<huella>`: verifica cada problema, lo archiva como tarjeta en backlog y deduplica por huella ("visto otra vez" si hay una abierta, `recurrence` si la anterior ya estaba hecha). *Origen: `super-collect`.*
+- [x] Skill `factory-collect` + `factory add --source <tipo>:<huella>`: verifica cada problema, lo archiva como tarjeta en backlog y deduplica por huella ("visto otra vez" si hay una abierta, `recurrence` si la anterior ya estaba hecha).
 - [x] Skill `factory-lint`: los criterios de lint que requieren juicio, preguntando al usuario.
 - [x] Revisión: el lint ignora la sección `## Evidence` (los stack traces y los TODO citados bloqueaban Ready); la web muestra cuántas veces se ha visto un hallazgo.
 
 ## Fase 6 · Calidad y extras ✅
 
-- [x] Evals por skill: `evals/cases/*.json` (setup del tablero y de git por lane, prompt = el mismo `factory spec` que recibe un worker, graders deterministas) sobre el fixture `evals/fixtures/shop`. `factory eval` las ejecuta con Claude Code headless; el harness se prueba en CI con un agente falso. *Origen: `evals/`.*
+- [x] Evals por skill: `evals/cases/*.json` (setup del tablero y de git por lane, prompt = el mismo `factory spec` que recibe un worker, graders deterministas) sobre el fixture `evals/fixtures/shop`. `factory eval` las ejecuta con Claude Code headless; el harness se prueba en CI con un agente falso.
 - [x] CI (`.github/workflows/test.yml`): tests en Linux, macOS y Windows con Node 22 y 24, más comprobación de que las copias instaladas coinciden.
 - [x] Panel del tablero como plugin de Orca (`orca-plugin/`): un worker lee el tablero de cada repo abierto en Orca y el panel se actualiza en vivo. Solo lectura.
 - [x] Integración opcional con GitHub: `factory pr` sube la rama y abre o actualiza el PR; con `github.pushBase` el merge gate sube la base tras el fast-forward (GitHub marca el PR como mergeado).
@@ -148,9 +140,7 @@ La mecánica está probada (tests, CI, una tarjeta real, evals del agente de mer
 - [x] **1 · Cerrar la #6.** Aprobada por la persona el 2026-11-14: el gate la rebasó él mismo sobre `main` (sin volver al Builder ni al panel, mismo `patch-id`) y aterrizó en `db63e8a`. Primer recorrido real de "pide aprobación → apruebas → se mergea". La #8 aterrizó igual (`5bd5ea0`). La #9 tenía conflictos: volvió al Builder, que la rebasó, el panel la aprobó en una ronda y aterrizó con aprobación en `a56ec49`.
 - [x] **2 · Una ejecución completa en este repo.** Dos o tres ideas pequeñas y reales con `/factory-run`: una inocente, que debe mergearse sola, y otra que toque una ruta sensible, que debe llegar como solicitud. Medir tiempo por paso, cuota y errores. Hecho el 2026-11-15: la #11 (riesgo Low, solo `public/index.html`) recorrió spec → build → panel ligero (qa, code) → merge y **el gate la mergeó sin persona** (`b7a0098`) en 12 min de punta a punta, con 5 workers y 14.7 min de worker. Las tarjetas sensibles (#9 y #10, `hooks/**`) llegaron como solicitud. El advisor no se llamó, como debía en una tarjeta fácil: falta verlo en una difícil.
 - [x] **2b · Las 5 evals pendientes con agentes reales** (las 8 pasan, ver `docs/VALIDACION.md`): `spec-empty-cart` y `spec-pricing-is-business` (Sonnet), `review-code-pass`, `review-ops-escalates-pricing` y `review-qa-missing-test` (Grok 4.7).
-- [ ] **3 · Piloto en un repo no crítico, con buenos tests**, en modo piloto: `"humanRisk": ["low", "medium", "high"]` en su `factory.config.json`, de modo que todos los merges pasan por una persona.
-- [ ] **4 · Decidir con datos.** Tras 10 o 20 tarjetas del piloto: cuántas se aprobarían tal cual, cuántas se rechazarían y cuánto cuesta cada una. Si salen las cuentas, quitar el modo piloto para que los cambios pequeños se mergeen solos.
-- [ ] **5 · Ajustar con lo que salga.** Candidatos: el reparto de modelos (por la cuota), `maxWorkers`, y avisos fuera del tablero si se escapan las solicitudes. Puntos flacos vistos en la ejecución del paso 2:
+- [x] **5 · Puntos flacos vistos en la ejecución del paso 2**, todos arreglados:
   - [x] **Supervisión de workers.** Un reviewer seguía trabajando (y gastando cuota) cuando otra lente ya había cerrado la ronda. Ahora la reserva que otra mano cierra deja un huérfano en `status.toStop`, y el coordinador lo para (`worker-stop` + `worker-release` + `factory stopped`).
   - [x] **Nombres de worker repetidos entre rondas.** Un reviewer de la ronda 2 actuó con la reserva de la ronda 3 porque se llamaban igual. Ahora el nombre lleva la ronda (`review-qa-8-r3`) y el tablero rechaza al sobrante.
   - [x] **Terminales y worktrees acumulados en Orca.** Los intentos parados no se liberaban y los worktrees de tarjetas terminadas se quedaban. El coordinador ahora libera siempre, limpia al arrancar y ejecuta `factory cleanup --apply` tras cada merge.
@@ -178,12 +168,6 @@ Datos de `factory report` tras #8 y #9: 42 workers y 483 min, de los que la revi
 
 - [x] **Límite de rondas:** `store.MAX_ROUNDS = 10` (decisión del usuario, 2026-11-14). La décima ronda fallida pasa la tarjeta a blocked con `needs-you`, en vez de la cuarta vuelta de antes. Las rondas se cuentan sobre todo el historial, así que tras desbloquearla, el siguiente fallo vuelve a pararla.
 - [x] **Advisor en vez de subagente Opus** (decisión del usuario, 2026-11-15): Spec Writer y Builder siguen en Sonnet 5.5 y consultan a su advisor, Claude Fable 5.2 (`"advisorModel": "fable"` en `.claude/settings.json`, porque Orca no tiene flag para pasarlo por worker). Las skills dicen cuándo, y eso manda sobre el consejo del propio advisor de llamarlo en cada tarea. Ni el agente de merge ni el coordinador lo usan. En un proyecto sin `advisorModel` (`install` no lo pone, porque se factura aparte) vuelven al subagente Opus.
-- [ ] **Presupuesto en minutos:** `review.maxMinutes` en `factory.config.json`, por si 10 rondas resultan caras. Al superarlo, `plan` no despacha otra ronda y la tarjeta pasa a blocked con la pregunta "¿se recorta el alcance o se parte la tarjeta?".
-- [ ] **Revisión incremental:** cada lente guarda `lastPassSha`. En la ronda siguiente, el spec del reviewer le pide revisar solo `lastPassSha..head` y sus hallazgos anteriores. Todas las lentes siguen aprobando el mismo head.
-- [ ] **Medir antes de optimizar las rondas cerradas:** `factory report --since <fecha>` para saber si los 136 min son anteriores a la parada de huérfanos. Si persisten, el reviewer comprueba que su lente sigue reservada antes de cada paso caro.
-- [ ] **Esfuerzo por lente:** `agents.review.lenses.<lens>` (por ejemplo `high` solo en security). Solo si el informe lo justifica.
-- [ ] **Avisos de aprobación fuera del tablero:** el hook `SessionStart` dice cuántos merges esperan a la persona y la web pone el número en el título de la pestaña.
-- [ ] **Tokens en `factory report`:** sumar el `usage` de las sesiones de Claude Code (`~/.claude/projects/<worktree>/*.jsonl`) por worker según su worktree y su ventana de tiempo. Grok, si guarda sesiones con uso.
 
 ## Fase 16 · Instalar desde GitHub con git clone
 
@@ -208,7 +192,6 @@ Probado en un Orca real (1.4.259) con un plugin de diagnóstico: el panel instal
 - [x] **#15** `factory serve` escribe `serve.json` (puerto y pid); el botón abre el puerto real o enseña el comando. Comprobado con `--port 4799`.
 - [x] **#16** El panel separa "Aprobar merge" de "Contestar", muestra el progreso de cada lente y está en español.
 - [x] Backlog: #18 (dos `## Risk` y `lensesFor` duplicada), #19 (subir la versión del plugin), #20 ("1 te espera" en singular): hechas en la Fase 19.
-- [ ] Afinar `factory-build`: el Builder no consultó al advisor en la #14 pese a ser concurrencia y volver cuatro veces ("cambio local a un único módulo"); solo lo hizo cuando se le pidió en la tarjeta.
 
 ## Fase 19 · El panel de Orca sustituye a la web
 
@@ -220,9 +203,6 @@ Decisión del usuario: el plugin deja de ser de solo lectura y pasa a ser un cli
 - [x] **#23** Crear una idea o una tarjeta completa desde el panel.
 - [x] **#24, #27** Portada: "Te esperan" (aprobar y contestar) y "En curso" primero, nueva idea plegada, buscador; estado por repo y tarjeta. Plugin 0.7.1 instalado.
 - [x] `factory-build` prohíbe entregar con `verify` en rojo y "el arreglo en el siguiente commit" (#22, #24).
-- [ ] El advisor casi nunca se consulta por iniciativa propia: revisar los criterios de `factory-build`.
-- [ ] El kit de tests de Orca ejecuta las acciones en serie: los tests de carreras tienen que provocar la carrera a mano (#25, #27). Documentarlo en el skill de build o en el README del plugin.
-- [ ] Volver a poner las revisiones en Grok cuando haya saldo. Hoy `agents.review` es Claude Sonnet 5.5 con esfuerzo alto (commiteado, con README, CLAUDE.md y el bloque gestionado al día).
 
 ## Fase 20 · Diseño de interfaz con unslop
 
@@ -250,8 +230,15 @@ Decisión del usuario (2026-11-16): el trabajo entra por el chat del agente del 
 - [x] **#43** Quitar la lista "En marcha" de la web, que repite las tarjetas de la línea de montaje.
 - [x] **#44** Las tareas en segundo plano de la sesión se cortan a las dos horas: arrancar `factory serve` en una terminal de Orca para que el tablero web no se caiga.
 - [x] `orca terminal rename` falla con los workers: Orca los abre como sesiones de agente, no como terminales. El nombre del rol llega por `--task-title` y `--display-name`; quitar el rename o cambiarlo por lo que Orca acepte para una sesión.
-- [ ] Tablero web (#44): pasar `FACTORY_BOARD` a la terminal y no abrir una segunda si dos pasos caen antes de que el servidor escriba `serve.json`.
 - [x] **#45** Los tests de dispatch y cleanup usan `fs.realpathSync.native` para la carpeta temporal: la CI de la PR #8 fallaba en macOS (`/private/var`) y Windows (nombre corto `RUNNER~1`).
+
+## Fase 23 · Sin tablero de control
+
+Decisión del usuario: el repo es la fuente de las skills propias, los guard hooks, los lanes con agentes de Orca y su merge gate, y la memoria de sesión de RSC Harness. No hay tablero de control: el estado de las tarjetas vive en un JSON interno que solo tocan el CLI, los lanes y el gate.
+
+- [x] **#55** Quitar la web del tablero y el plugin de Orca.
+- [x] **#56** Memoria de sesión copiada de RSC Harness 4.2.2 y cableada en `install`.
+- [x] **#57** Roadmap y CLAUDE.md sin tablero de control; se descartan las fases pendientes de piloto, presupuesto de review, plugin y tablero web.
 
 ## Pendiente fuera del código
 
@@ -270,6 +257,6 @@ Revisión del repositorio entero tras el error del tablero web (`ENOENT` en `fac
 - [x] **#49** `factory show` escribe la ruta de cada captura en vez de `[object Object]`.
 - [x] **#50** La línea de montaje parada se encoge a una franja en la web.
 - [x] **#51** `serve` compara rutas con `fs.realpathSync.native`: la CI de Windows falla con el nombre corto `RUNNER~1`.
-- [ ] `.gitignore` no ignora `serve.json` ni `board.json`: el builder de #50 commiteó un `serve.json` de su tablero de prueba.
+- [x] `.gitignore` no ignora `serve.json` ni `board.json`: el builder de #50 commiteó un `serve.json` de su tablero de prueba.
 - [ ] El comentario del merge dice "aprobado por una persona" cuando se pasa `--human` sobre una tarjeta que no esperaba aprobación.
-- [ ] Un paso de `factory dispatch` cortado entre `worker-start` y `recordDispatch` deja la reserva sin `dispatch` (pasó con #46): `status` debería señalarla.
+- [x] Un paso de `factory dispatch` cortado entre `worker-start` y `recordDispatch` deja la reserva sin `dispatch` (pasó con #46): `status` debería señalarla.

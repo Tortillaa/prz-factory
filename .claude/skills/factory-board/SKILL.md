@@ -1,7 +1,7 @@
 ---
 name: factory-board
 description: >-
-  Read and change the prz-factory kanban board (cards, columns, labels, comments, claims) through
+  Read and change the prz-factory board, the card state (cards, columns, labels, comments, claims), through
   the `factory` CLI, never by editing board.json. Use whenever a task involves the board or a card:
   creating, showing, editing, moving, commenting on, claiming or releasing one, checking what is
   ready or in flight, or answering about a card number like #12. Triggers: "the board", "tablero",

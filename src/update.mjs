@@ -5,7 +5,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { MARKER, RUNTIME_DIR } from './install.mjs';
 
-export const UPSTREAM = 'https://github.com/Tortillaa/prz-factory.git';
+const UPSTREAM = 'https://github.com/Tortillaa/prz-factory.git';
 const CLONE_DIR = '.prz-factory-src';
 export const upstreamUrl = () => process.env.FACTORY_UPSTREAM || UPSTREAM;
 

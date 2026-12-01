@@ -8,6 +8,9 @@ import { install, installUser, listSkills, MARKER, FACTORY_ROOT } from '../src/i
 import { loadConfig, DEFAULTS } from '../src/config.mjs';
 import { doctor } from '../src/doctor.mjs';
 
+// doctor's update check must never reach GitHub from the tests: point it at a path that does not exist
+process.env.FACTORY_UPSTREAM = path.join(os.tmpdir(), 'factory-no-upstream');
+
 function tmpRepo(pkg) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-target-'));
   execFileSync('git', ['init', '-q', '-b', 'trunk'], { cwd: dir });

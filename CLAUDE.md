@@ -123,16 +123,16 @@ Also backlog (parked), qa (`qa` cards) and blocked (waiting for a person).
 | Write a card yourself | `factory-lint` skill · `factory lint` | Invent a product decision |
 | Drain the board | `factory-run` skill | Write specs, build, review or merge from the coordinator |
 | Spec / build / review / merge one card | `factory-spec` · `factory-build` · `factory-review` (one lens) · `factory-merge` | Work outside your own worktree |
-| Land a card | `factory verdict` (the panel) → `factory-merge` (the merge agent) → `factory merge` (the gate) | `git merge` or push to refactor/sin-tablero by hand |
+| Land a card | `factory verdict` (the panel) → `factory-merge` (the merge agent) → `factory merge` (the gate) | `git merge` or push to main by hand |
 | Turn problems into cards | `factory-collect` skill | File a card without verifying the problem |
 
 | Rule | Value |
 |---|---|
 | CLI | `factory`, or `node .prz-factory/bin/factory.mjs` (the factory lives in this repo: nothing to install) |
-| Base branch | `refactor/sin-tablero` (protected: main, refactor/sin-tablero) |
+| Base branch | `main` (protected: main) |
 | Proof of build | `npm test` |
 | Review panel | qa · security · code · ops (Low risk with no business label: qa · code): every lens must pass the same commit |
-| Merge by a person | risk  · labels needs-human · diff > 100000 lines |
+| Merge by a person | risk high · labels auth, payments, pricing, schema, ops, money, needs-human · paths `src/merge.mjs`, `src/store.mjs`, `src/lanes.mjs`, `hooks/**`, `.claude/hooks/**`, `.claude/settings.json`, `factory.config.json` · diff > 400 lines |
 | Business labels | agents may add one (or `needs-human`), never remove one |
 | Craft | every step loads `ponytail` (spec, build) or `ponytail-review` (reviewers): the smallest change that fully works, and no code that should not exist |
 | Writing | commits and comments: `.claude/skills/factory-board/references/writing-standard.md` |

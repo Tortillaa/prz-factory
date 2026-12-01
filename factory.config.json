@@ -1,8 +1,7 @@
 {
-  "baseBranch": "refactor/sin-tablero",
+  "baseBranch": "main",
   "protectedBranches": [
-    "main",
-    "refactor/sin-tablero"
+    "main"
   ],
   "verify": [
     "npm test"
@@ -39,11 +38,27 @@
     }
   },
   "merge": {
-    "humanRisk": [],
+    "humanRisk": [
+      "high"
+    ],
     "humanLabels": [
+      "auth",
+      "payments",
+      "pricing",
+      "schema",
+      "ops",
+      "money",
       "needs-human"
     ],
-    "humanPaths": [],
-    "maxLines": 100000
+    "humanPaths": [
+      "src/merge.mjs",
+      "src/store.mjs",
+      "src/lanes.mjs",
+      "hooks/**",
+      ".claude/hooks/**",
+      ".claude/settings.json",
+      "factory.config.json"
+    ],
+    "maxLines": 400
   }
 }

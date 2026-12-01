@@ -30,6 +30,8 @@ export function listSkills(factoryRoot = FACTORY_ROOT, folder = 'skills') {
 }
 
 const GUARD_FILE = 'factory-guard.mjs';
+const memoryCmd = (event) => `node "$CLAUDE_PROJECT_DIR/.claude/hooks/factory-memory.mjs" ${event}`;
+const memory = (event, matcher) => ({ ...(matcher ? { matcher } : {}), hooks: [{ type: 'command', command: memoryCmd(event) }] });
 const guardCmd = (guard) => `node "$CLAUDE_PROJECT_DIR/.claude/hooks/${GUARD_FILE}" ${guard}`;
 
 // The factory's entries in .claude/settings.json. Anything whose command mentions factory-guard.mjs
@@ -40,9 +42,15 @@ export const HOOKS = {
     { matcher: 'Read|Grep|Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit', hooks: [{ type: 'command', command: guardCmd('secrets') }] },
     { matcher: 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell', hooks: [{ type: 'command', command: guardCmd('key-literals') }] },
   ],
-  SessionStart: [{ hooks: [{ type: 'command', command: `node "$CLAUDE_PROJECT_DIR/${RUNTIME_DIR}/bin/factory.mjs" cleanup --hint 2>/dev/null || factory cleanup --hint 2>/dev/null || true` }] }],
+  // Session memory (RSC Harness): the seven events of its Claude target.
+  UserPromptSubmit: [memory('request')],
+  PostToolUse: [memory('edit', 'Edit|Write|NotebookEdit'), memory('boundary', 'Bash')],
+  Stop: [memory('turn')],
+  PreCompact: [memory('compact')],
+  SessionEnd: [memory('end')],
+  SessionStart: [{ hooks: [{ type: 'command', command: `node "$CLAUDE_PROJECT_DIR/${RUNTIME_DIR}/bin/factory.mjs" cleanup --hint 2>/dev/null || factory cleanup --hint 2>/dev/null || true` }] }, memory('start')],
 };
-const isFactoryHook = (h) => /factory-guard\.mjs|factory cleanup|factory\.mjs" cleanup/.test(h.command || '');
+const isFactoryHook = (h) => /factory-guard\.mjs|factory-memory\.mjs|factory cleanup|factory\.mjs" cleanup/.test(h.command || '');
 
 export function mergeSettings(settings) {
   const out = { ...settings, hooks: { ...(settings.hooks || {}) } };
@@ -59,6 +67,10 @@ function installHooks(target, factoryRoot) {
   const dir = path.join(target, '.claude', 'hooks');
   fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(path.join(factoryRoot, 'hooks', GUARD_FILE), path.join(dir, GUARD_FILE));
+  fs.copyFileSync(path.join(factoryRoot, 'hooks', 'factory-memory.mjs'), path.join(dir, 'factory-memory.mjs'));
+  fs.rmSync(path.join(dir, 'rsc'), { recursive: true, force: true });
+  fs.cpSync(path.join(factoryRoot, 'hooks', 'rsc'), path.join(dir, 'rsc'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'rsc', MARKER), 'Managed by prz-factory: `factory install` overwrites this folder.\n');
   const file = path.join(target, '.claude', 'settings.json');
   let settings = {};
   if (fs.existsSync(file)) {

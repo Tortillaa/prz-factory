@@ -178,3 +178,19 @@ test('install never vendors into the factory itself, nor over a folder it does n
   assert.equal(install(dir).runtime.status, 'skipped');
   assert.ok(fs.existsSync(path.join(dir, '.prz-factory', 'mine.txt')));
 });
+
+test('install wires session memory: wrapper, rsc/ and the seven events, keeping the user hooks', () => {
+  const dir = tmpRepo();
+  fs.mkdirSync(path.join(dir, '.claude'));
+  fs.writeFileSync(path.join(dir, '.claude', 'settings.json'), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'my-stop.sh' }] }] } }));
+  install(dir);
+  install(dir);
+  assert.ok(fs.existsSync(path.join(dir, '.claude', 'hooks', 'factory-memory.mjs')));
+  assert.ok(fs.existsSync(path.join(dir, '.claude', 'hooks', 'rsc', 'session-memory-adapter.mjs')));
+  const { hooks } = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'settings.json'), 'utf8'));
+  const cmds = Object.values(hooks).flat().flatMap((g) => g.hooks.map((h) => h.command));
+  for (const e of ['start', 'request', 'edit', 'boundary', 'turn', 'compact', 'end']) {
+    assert.equal(cmds.filter((c) => c.endsWith(`factory-memory.mjs" ${e}`)).length, 1, e);
+  }
+  assert.ok(cmds.includes('my-stop.sh'));
+});

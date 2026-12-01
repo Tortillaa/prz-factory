@@ -161,6 +161,7 @@ Cada regla la hace cumplir el código, no la buena voluntad del agente. `factory
 | `main` no admite force-push ni borrado, ni siquiera saltándose lo anterior | protección de rama en GitHub (en el servidor) |
 | No leer `.env` ni archivos de claves; no escribir claves literales | guards `secrets` y `key-literals` |
 | Borrados recursivos solo dentro del proyecto | guard `delete-outside` |
+| La sesión de la persona recuerda lo que se hizo, los archivos a medias y las lecciones; los workers y reviewers no heredan nada (solo en el checkout principal) y un fallo nunca bloquea la sesión | `hooks/factory-memory.mjs`; la memoria es la de [RSC Harness](https://github.com/ericrisco/rsc-harness) (MIT, copia sin editar en `hooks/rsc/`) |
 | No inventar una decisión de producto: la tarjeta va a `blocked` con la pregunta | skills `factory-spec`, `factory-build`, `factory-review` |
 | El mínimo código que resuelve la tarjeta; el que no debería existir se devuelve | skills `ponytail` y `ponytail-review` |
 | Una pantalla no sale con aspecto de "hecha por IA" (degradados morados, brillos, emojis, textos que gritan): sigue la dirección de la tarjeta | skill `unslop`, en el Spec Writer, el Builder y la lente `code` |

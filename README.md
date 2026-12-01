@@ -86,7 +86,7 @@ A partir de aquí, `factory` es `node .prz-factory/bin/factory.mjs`. Para teclea
 | Ver cuánto ha costado | `factory report`: workers y minutos por rol, modelo y tarjeta |
 | Parar | pide "stop" al coordinador |
 | Limpiar worktrees y ramas de tarjetas terminadas | `factory cleanup --apply` |
-| Actualizar la fábrica | pide "actualiza prz-factory": reemplaza `.prz-factory/` y las skills, y no toca tu configuración |
+| Actualizar la fábrica | `factory update`: clona la última versión, reemplaza `.prz-factory/` y las skills y no toca tu configuración; `factory doctor` avisa cuando hay una nueva |
 
 `factory --help` lista todos los comandos, y [docs/GUIA.md](docs/GUIA.md) explica el día a día paso a paso.
 

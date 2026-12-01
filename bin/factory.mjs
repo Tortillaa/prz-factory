@@ -7,6 +7,7 @@ import * as store from '../src/store.mjs';
 import { TEMPLATE } from '../src/ticket.mjs';
 import { install, installUser } from '../src/install.mjs';
 import { doctor } from '../src/doctor.mjs';
+import { update } from '../src/update.mjs';
 import { loadConfig, repoRoot } from '../src/config.mjs';
 import { startLane, handoff, verdict } from '../src/lanes.mjs';
 import { runVerify, verifySummary } from '../src/verify.mjs';
@@ -85,6 +86,7 @@ Setup
   pr <id>                                Push the card's branch and open or update its GitHub PR (optional mirror)
   agents-md [--file f]                   Write the managed prz-factory block into CLAUDE.md (or AGENTS.md)
   cleanup [--apply]                      Worktrees and branches of merged cards, temp verify folders (dry run by default)
+  update                                 Bring .prz-factory/ and the skills to the latest main (clone, install, delete the clone)
   doctor                                 Check node, git, Orca, config, board and skills (exit 1 if any fail)
   version, --version                     Print the installed factory version
 
@@ -491,6 +493,11 @@ try {
       const pp = report.prePush;
       const next = rt.status === 'skipped' ? '' : `\n\nNext:\n  1. Commit .claude/, ${path.basename(rt.dir)}/ and factory.config.json (worker worktrees need them).\n  2. Ask your agent: "onboard" (skill factory-onboard): it proves verify and sets the merge policy.\n  3. The CLI is now in the repo: node ${path.basename(rt.dir)}/bin/factory.mjs <command> (or \`factory\` if on PATH).`;
       print(report, `skills → ${report.target}\n${skills}\nruntime: ${rt.status} ${rt.dir}${rt.reason ? ` (${rt.reason})` : ''}\nconfig: ${report.config.status} ${report.config.file}\nhooks: ${report.hooks ? report.hooks.file + (report.hooks.skipped || []).map((s) => `\nWARNING: ${s}; session memory is not installed`).join('') : 'skipped (--no-hooks)'}${pp ? `\npre-push: ${pp.status} ${pp.file}${pp.reason ? `\nWARNING: ${pp.reason}; force-pushes to protected branches are not stopped by git` : ''}` : ''}${next}`);
+      break;
+    }
+    case 'update': {
+      const r = update(repoRoot());
+      print(r, r.status === 'current' ? `already up to date (${r.commit.slice(0, 7)})` : `updated ${r.from ? r.from.slice(0, 7) : '(no commit recorded)'} → ${r.commit ? r.commit.slice(0, 7) : '?'}\nCommit .prz-factory/ and .claude/.`);
       break;
     }
     case 'doctor': {

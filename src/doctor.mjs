@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, execSync } from 'node:child_process';
 import { loadConfig, repoRoot } from './config.mjs';
-import { listSkills, RUNTIME_DIR, prePushPath, prePushScript, PRE_PUSH_MARKER } from './install.mjs';
+import { listSkills, RUNTIME_DIR, MARKER, prePushPath, prePushScript, PRE_PUSH_MARKER } from './install.mjs';
+import { markerCommit, upstreamCommit } from './update.mjs';
 import * as store from './store.mjs';
 
 // Runs a fixed command line. Goes through the shell so Windows .cmd shims (orca, factory) resolve.
@@ -80,6 +81,19 @@ export function doctor(cwd = process.cwd()) {
   const prePush = prePushPath(root);
   const prePushOk = !!prePush && fs.existsSync(prePush) && fs.readFileSync(prePush, 'utf8').includes(PRE_PUSH_MARKER) && fs.existsSync(prePushScript(prePush));
   add('pre-push hook', prePushOk, prePushOk ? prePush : 'no factory pre-push hook: force-pushes to protected branches are not stopped by git', 'run `factory install`');
+
+  // Up to date? Only informative: no network or an old marker never fails the check.
+  if (fs.existsSync(path.join(root, RUNTIME_DIR, MARKER))) {
+    const mine = markerCommit(root);
+    let latest = null;
+    try {
+      latest = upstreamCommit();
+    } catch {}
+    if (!mine) add('update', true, 'this copy records no commit: cannot tell if it is current (`factory update` records it)');
+    else if (!latest) add('update', true, 'could not reach the upstream to look for a newer version');
+    else if (mine === latest) add('update', true, `up to date (${mine.slice(0, 7)})`);
+    else add('update', true, `a newer version exists (${mine.slice(0, 7)} → ${latest.slice(0, 7)}): run \`factory update\``);
+  }
 
   // Grok reads the same .claude/ skills, CLAUDE.md and guard hooks, but only in a folder it trusts,
   // and trusting the main checkout covers every worktree of the repo. Checked only when Grok is

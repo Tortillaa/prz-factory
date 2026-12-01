@@ -89,6 +89,16 @@ function installHooks(target, factoryRoot) {
   return { file, guard: path.join(dir, GUARD_FILE), ...(ownRsc ? {} : { skipped: [`${rsc} exists and is not managed by the factory`] }) };
 }
 
+// HEAD of the factory checkout that runs, or null when it is not the root of a git repo (a vendored copy).
+function factoryCommit(factoryRoot) {
+  const git = (args) => execFileSync('git', args, { cwd: factoryRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try {
+    return git(['rev-parse', '--show-prefix']) === '' ? git(['rev-parse', 'HEAD']) : null;
+  } catch {
+    return null;
+  }
+}
+
 // Copies the runtime into <target>/.prz-factory, replacing an older copy. Skipped when installing the
 // factory into itself, or when the running factory is that very copy (it cannot replace itself).
 function vendorRuntime(target, factoryRoot) {
@@ -104,8 +114,9 @@ function vendorRuntime(target, factoryRoot) {
     if (fs.existsSync(from)) fs.cpSync(from, path.join(dest, part), { recursive: true });
   }
   const { version } = JSON.parse(fs.readFileSync(path.join(factoryRoot, 'package.json'), 'utf8'));
-  fs.writeFileSync(path.join(dest, MARKER), `Managed by prz-factory ${version}: \`factory install\` replaces this folder. Commit it.\n`);
-  return { dir: dest, status: existed ? 'updated' : 'installed', version };
+  const commit = factoryCommit(factoryRoot);
+  fs.writeFileSync(path.join(dest, MARKER), `Managed by prz-factory ${version}: \`factory install\` replaces this folder. Commit it.\n${commit ? `commit: ${commit}\n` : ''}`);
+  return { dir: dest, status: existed ? 'updated' : 'installed', version, commit };
 }
 
 // Where git looks for the pre-push hook of `dir`: shared by worktrees, honours core.hooksPath. Null outside a repo.

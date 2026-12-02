@@ -7,7 +7,7 @@ import path from 'node:path';
 import { execSync, spawnSync } from 'node:child_process';
 import * as store from './store.mjs';
 import * as run from './run.mjs';
-import { install, FACTORY_ROOT } from './install.mjs';
+import { install, copyTree, FACTORY_ROOT } from './install.mjs';
 import { loadConfig } from './config.mjs';
 import { runVerify } from './verify.mjs';
 import { git, revParse, isAncestor } from './git.mjs';
@@ -36,7 +36,7 @@ function sh(command, cwd) {
 export function prepare(c, { dir = EVALS_DIR } = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `factory-eval-${c.name}-`)));
   const repo = path.join(root, 'repo');
-  fs.cpSync(path.join(dir, 'fixtures', c.fixture), repo, { recursive: true });
+  copyTree(path.join(dir, 'fixtures', c.fixture), repo);
   git(['init', '-q', '-b', 'main'], repo);
   git(['config', 'user.email', 'eval@example.com'], repo);
   git(['config', 'user.name', 'eval'], repo);

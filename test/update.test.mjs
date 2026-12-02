@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { install, FACTORY_ROOT, MARKER } from '../src/install.mjs';
+import { install, copyTree, FACTORY_ROOT, MARKER } from '../src/install.mjs';
 import { doctor } from '../src/doctor.mjs';
 
 const CLI = path.join(FACTORY_ROOT, 'bin', 'factory.mjs');
@@ -16,7 +16,7 @@ const commit = (dir, msg) => (git(dir, 'add', '-A'), git(dir, 'commit', '-q', '-
 function upstream() {
   const dir = tmp('factory-up-');
   git(dir, 'init', '-q', '-b', 'main');
-  for (const part of ['bin', 'src', 'hooks', 'skills', 'user-skills', 'package.json']) fs.cpSync(path.join(FACTORY_ROOT, part), path.join(dir, part), { recursive: true });
+  for (const part of ['bin', 'src', 'hooks', 'skills', 'user-skills', 'package.json']) copyTree(path.join(FACTORY_ROOT, part), path.join(dir, part));
   return { dir, sha: commit(dir, 'first') };
 }
 function project(up) {

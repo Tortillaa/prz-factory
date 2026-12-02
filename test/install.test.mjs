@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { install, installUser, listSkills, MARKER, FACTORY_ROOT } from '../src/install.mjs';
+import { install, installUser, listSkills, copyTree, MARKER, FACTORY_ROOT } from '../src/install.mjs';
 import { loadConfig, DEFAULTS } from '../src/config.mjs';
 import { doctor } from '../src/doctor.mjs';
 
@@ -207,4 +207,13 @@ test('install leaves alone a .claude/hooks/rsc folder that is not the factory on
   assert.ok(fs.existsSync(path.join(own, 'mine.mjs')));
   assert.ok(!fs.existsSync(path.join(own, 'session-memory-adapter.mjs')));
   assert.match(report.hooks.skipped[0], /not managed by the factory/);
+});
+
+test('copyTree copies nested folders and files with non-ASCII names', () => {
+  const src = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-copy-'));
+  fs.mkdirSync(path.join(src, 'dé'));
+  fs.writeFileSync(path.join(src, 'dé', 'ñ.txt'), 'hola ñ');
+  const dest = path.join(src, '..', `${path.basename(src)}-out`, 'á');
+  copyTree(src, dest);
+  assert.equal(fs.readFileSync(path.join(dest, 'dé', 'ñ.txt'), 'utf8'), 'hola ñ');
 });

@@ -15,6 +15,16 @@ export const MARKER = '.factory-managed';
 export const RUNTIME_DIR = '.prz-factory';
 const RUNTIME_PARTS = ['bin', 'src', 'hooks', 'skills', 'user-skills', 'package.json'];
 
+// Node 22 on Windows crashes in fs.cp* when the path has non-ASCII letters, so copy by hand.
+export function copyTree(from, to) {
+  if (!fs.statSync(from).isDirectory()) {
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    return fs.copyFileSync(from, to);
+  }
+  fs.mkdirSync(to, { recursive: true });
+  for (const e of fs.readdirSync(from, { withFileTypes: true })) copyTree(path.join(from, e.name), path.join(to, e.name));
+}
+
 function samePath(a, b) {
   const norm = (p) => path.resolve(p).replace(/\\/g, '/').replace(/\/+$/, '');
   return process.platform === 'win32' ? norm(a).toLowerCase() === norm(b).toLowerCase() : norm(a) === norm(b);
@@ -73,7 +83,7 @@ function installHooks(target, factoryRoot) {
   const ownRsc = !fs.existsSync(rsc) || fs.existsSync(path.join(rsc, MARKER));
   if (ownRsc) {
     fs.rmSync(rsc, { recursive: true, force: true });
-    fs.cpSync(path.join(factoryRoot, 'hooks', 'rsc'), rsc, { recursive: true });
+    copyTree(path.join(factoryRoot, 'hooks', 'rsc'), rsc);
     fs.writeFileSync(path.join(rsc, MARKER), 'Managed by prz-factory: `factory install` overwrites this folder.\n');
   }
   const file = path.join(target, '.claude', 'settings.json');
@@ -111,7 +121,7 @@ function vendorRuntime(target, factoryRoot) {
   fs.rmSync(dest, { recursive: true, force: true });
   for (const part of RUNTIME_PARTS) {
     const from = path.join(factoryRoot, part);
-    if (fs.existsSync(from)) fs.cpSync(from, path.join(dest, part), { recursive: true });
+    if (fs.existsSync(from)) copyTree(from, path.join(dest, part));
   }
   const { version } = JSON.parse(fs.readFileSync(path.join(factoryRoot, 'package.json'), 'utf8'));
   const commit = factoryCommit(factoryRoot);
@@ -158,7 +168,7 @@ function copySkills(factoryRoot, folder, skillsDir) {
     const existed = fs.existsSync(dest);
     // Replace wholesale so files removed from the factory disappear from the target too.
     fs.rmSync(dest, { recursive: true, force: true });
-    fs.cpSync(path.join(factoryRoot, folder, name), dest, { recursive: true });
+    copyTree(path.join(factoryRoot, folder, name), dest);
     fs.writeFileSync(path.join(dest, MARKER), 'Managed by prz-factory: `factory install` overwrites this folder.\n');
     return { name, status: existed ? 'updated' : 'installed' };
   });

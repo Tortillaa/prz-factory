@@ -38,6 +38,8 @@ Board
                                          Columns: ${store.COLUMNS.join(', ')}
                                          Ready needs a card that passes lint; leaving Ready
                                          for work needs its blockers done. --force skips both.
+  delete <id> --yes                      Remove a card, only when the person asks. Refuses a claimed card or
+                                         one that another open card has in blockedBy. Ids are not reused
   lint [id...]                           Lint cards (default: every backlog and ready card)
   next                                   Ready cards a worker may start now, in order
   comment <id> (<text> | --text-file f) [--role r]
@@ -116,6 +118,7 @@ const { values: opts, positionals } = parseOptions({
     column: { type: 'string' },
     before: { type: 'string' },
     force: { type: 'boolean' },
+    yes: { type: 'boolean' },
     by: { type: 'string' },
     role: { type: 'string' },
     as: { type: 'string' },
@@ -269,6 +272,14 @@ try {
         store.moveCard(b, need(args[0], 'id'), need(args[1], 'column'), opts.by ?? null, { before: opts.before ?? null, force: opts.force }),
       );
       print(card, `moved ${line(card)} → ${card.column}`);
+      break;
+    }
+    case 'delete': {
+      const id = need(args[0], 'id');
+      if (!opts.yes) throw new Error(`deleting #${id} cannot be undone: add --yes`);
+      const card = store.update(file, (b) => store.deleteCard(b, id));
+      const leftovers = [card.run.branch && `branch ${card.run.branch}`, card.run.worktree && `worktree ${card.run.worktree}`].filter(Boolean);
+      print({ deleted: card.id, leftovers }, `deleted ${line(card)}${leftovers.length ? `\nleft for you to remove: ${leftovers.join(' · ')}` : ''}`);
       break;
     }
     case 'lint': {

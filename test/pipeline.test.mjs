@@ -174,6 +174,40 @@ test('CLI: an idea goes to spec as free text, plan and status know the new lanes
   assert.match(json(cli('claim', '1', '--lens', 'qa', '--as', 'r')).error, /reviewers work on cards in review/);
 });
 
+test('CLI: delete needs --yes, refuses claims and dependents, and never reuses an id', () => {
+  const dir = tmp('factory-cli-');
+  const env = { ...process.env, FACTORY_BOARD: path.join(dir, 'board.json') };
+  const cli = (...args) => spawnSync(process.execPath, [CLI, ...args, '--json'], { cwd: dir, encoding: 'utf8', env });
+  const json = (r) => JSON.parse(r.stdout);
+  for (const t of ['a', 'b', 'c']) cli('add', t);
+  const raw = () => fs.readFileSync(env.FACTORY_BOARD, 'utf8');
+
+  assert.equal(cli('delete', '3').status, 1);
+  assert.match(json(cli('delete', '3')).error, /--yes/);
+  assert.equal(json(cli('show', '3')).id, 3, 'still there without --yes');
+
+  cli('claim', '1', '--as', 'w');
+  cli('edit', '3', '--blocked-by', '2');
+  let before = raw();
+  assert.match(json(cli('delete', '1', '--yes')).error, /claimed by w/);
+  assert.match(json(cli('delete', '2', '--yes')).error, /blocks #3/);
+  assert.equal(raw(), before, 'a refusal leaves the file alone');
+
+  const b = store.load(env.FACTORY_BOARD);
+  b.cards[2].run = { branch: 'factory/3-c', worktree: '/w/factory-3' };
+  fs.writeFileSync(env.FACTORY_BOARD, JSON.stringify(b));
+  const out = cli('delete', '3', '--yes');
+  assert.deepEqual(json(out), { deleted: 3, leftovers: ['branch factory/3-c', 'worktree /w/factory-3'] });
+  assert.equal(cli('show', '3').status, 1);
+  assert.doesNotMatch(spawnSync(process.execPath, [CLI, 'list'], { cwd: dir, encoding: 'utf8', env }).stdout, /#3/);
+  assert.equal(json(cli('add', 'd')).id, 4, 'the deleted id is not reused');
+
+  const lensed = store.load(env.FACTORY_BOARD);
+  lensed.cards[1].panel.lenses.qa = { worker: 'r' };
+  fs.writeFileSync(env.FACTORY_BOARD, JSON.stringify(lensed));
+  assert.match(json(cli('delete', '2', '--yes')).error, /claimed by r/);
+});
+
 test('needs-human holds a merge even when the project lists other labels', () => {
   const policy = { ...DEFAULTS.merge, humanLabels: ['billing'] };
   assert.deepEqual(humanReasons({ body: GOOD_BODY, labels: ['feature', 'needs-human'] }, 1, policy), ['label needs-human']);

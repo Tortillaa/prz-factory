@@ -62,6 +62,7 @@ factory claim <id> --as <worker-name> [--lens <lens>] --json     # fails if some
 factory move <id> <column> --by <worker-name> --json
 factory comment <id> "<text>" --role <spec|build|qa|review:<lens>> --json
 factory release <id> [--lens <lens>] --json
+factory delete <id> --yes --json                 # ONLY when the person asks to delete that card; never on your own
 factory status --json                            # in flight, review panels, approvals waiting for the user
 ```
 

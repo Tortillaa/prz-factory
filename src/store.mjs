@@ -207,6 +207,18 @@ export function addCard(board, { title, body, labels = [], column = 'backlog', b
   return card;
 }
 
+// Removes a card when a person asks. Refuses a card with a claim in flight or one that another
+// open card waits on. nextId and board.workers stay, so ids are never reused and cost is kept.
+export function deleteCard(board, id) {
+  const card = findCard(board, id);
+  const claims = claimsOf(card);
+  if (claims.length) throw new Error(`card #${card.id} is claimed by ${claims.map((c) => c.worker).join(', ')}; release it first`);
+  const waiting = board.cards.filter((c) => c.blockedBy.includes(card.id) && c.column !== 'done');
+  if (waiting.length) throw new Error(`card #${card.id} blocks ${waiting.map((c) => `#${c.id}`).join(', ')}; remove it from their blockedBy first`);
+  board.cards = board.cards.filter((c) => c !== card);
+  return card;
+}
+
 // patch: { title?, body?, labels?, blockedBy?, run?: { branch?, worktree?, worker?, reviewedSha? } }
 // A run field set to null or '' is cleared.
 export function editCard(board, id, patch = {}) {

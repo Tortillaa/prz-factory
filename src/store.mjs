@@ -19,6 +19,9 @@ export const RUN_FIELDS = ['branch', 'worktree', 'worker', 'reviewedSha', 'merge
 
 const LOCK_STALE_MS = 10_000;
 const LOCK_TIMEOUT_MS = 5_000;
+// Windows reports these while another process deletes the lock or holds board.json open.
+const LOCK_TRANSIENT = ['EPERM', 'EACCES'];
+const RENAME_TRANSIENT = ['EPERM', 'EACCES', 'EBUSY'];
 
 export function resolveBoardPath(cwd = process.cwd()) {
   if (process.env.FACTORY_BOARD) return path.resolve(process.env.FACTORY_BOARD);
@@ -113,11 +116,14 @@ export function withLock(lock, fn, { staleMs = LOCK_STALE_MS, timeoutMs = LOCK_T
       fs.mkdirSync(lock);
       break;
     } catch (err) {
-      if (err.code !== 'EEXIST') throw err;
-      try {
-        if (Date.now() - fs.statSync(lock).mtimeMs > staleMs) fs.rmSync(lock, { recursive: true, force: true });
-      } catch {}
-      if (Date.now() - start > timeoutMs) throw new Error(`${what} is locked: ${lock}`);
+      const exists = err.code === 'EEXIST';
+      if (!exists && !LOCK_TRANSIENT.includes(err.code)) throw err;
+      if (exists) {
+        try {
+          if (Date.now() - fs.statSync(lock).mtimeMs > staleMs) fs.rmSync(lock, { recursive: true, force: true });
+        } catch {}
+      }
+      if (Date.now() - start > timeoutMs) throw exists ? new Error(`${what} is locked: ${lock}`) : err;
       sleep(25);
     }
   }
@@ -136,7 +142,16 @@ export function update(file, mutate) {
     const result = mutate(board);
     const tmp = `${file}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(board, null, 2) + '\n');
-    fs.renameSync(tmp, file);
+    const start = Date.now();
+    for (;;) {
+      try {
+        fs.renameSync(tmp, file);
+        break;
+      } catch (err) {
+        if (!RENAME_TRANSIENT.includes(err.code) || Date.now() - start > LOCK_TIMEOUT_MS) throw err;
+        sleep(25);
+      }
+    }
     return result;
   });
 }

@@ -241,6 +241,7 @@ Decisión del usuario: el repo es la fuente de las skills propias, los guard hoo
 - [x] **#57** Roadmap y CLAUDE.md sin tablero de control; se descartan las fases pendientes de piloto, presupuesto de review, plugin y tablero web.
 - [x] **#58** `factory update` y aviso de versión nueva en `doctor`: `install` guarda en `.prz-factory/.factory-managed` el commit instalado.
 - [x] **#59** `factory delete <id> --yes`: borra una tarjeta solo cuando la persona lo pide; se niega con un claim en vuelo o con dependientes abiertos, y no reutiliza ids. Mergeada con la aprobación del usuario (toca `src/store.mjs`).
+- [x] **#60** La escritura del tablero reintenta `EPERM`/`EACCES` al crear el lock y `EPERM`/`EACCES`/`EBUSY` en el `rename`, dentro del plazo del lock (CI de Windows en rojo).
 
 ## Pendiente fuera del código
 

@@ -83,6 +83,7 @@ A partir de aquí, `factory` es `node .prz-factory/bin/factory.mjs`. Para teclea
 | Ver qué pasa | `factory status` |
 | Aprobar un merge que te espera | `factory merge <id> --sha <sha> --human` |
 | Contestar una pregunta de un agente | un comentario en la tarjeta (`factory comment`) y devuélvela a su columna (`factory move`) |
+| Borrar una tarjeta que descartas | `factory delete <id> --yes` (se niega si tiene un claim o si otra tarjeta abierta depende de ella; te dice la rama y el worktree que dejó) |
 | Ver cuánto ha costado | `factory report`: workers y minutos por rol, modelo y tarjeta |
 | Parar | pide "stop" al coordinador |
 | Limpiar worktrees y ramas de tarjetas terminadas | `factory cleanup --apply` |
@@ -143,6 +144,7 @@ Cada regla la hace cumplir el código, no la buena voluntad del agente. `factory
 | Solo el merge gate aterriza código: el commit exacto que aprobó todo el panel, con `verify` en verde | `src/merge.mjs` |
 | Lo que toca el negocio lo aprueba una persona: riesgo High, etiquetas `auth`, `payments`, `pricing`, `schema`, `ops`, rutas sensibles o un diff grande | `src/merge.mjs`, `merge` en `factory.config.json` |
 | Un agente puede subir una tarjeta a revisión humana, nunca bajarla; nunca usa `--human` ni `--force` | skills; el gate solo acepta `--human` con la etiqueta `merge-approval`, que solo pone él |
+| Borrar una tarjeta es cosa de la persona: `factory delete` exige `--yes`, y las skills lo prohíben salvo petición expresa | `deleteCard` en `src/store.mjs`; skill `factory-board` |
 | Nada de `git merge`, commit o push sobre la rama base desde un worker | guard `protected-push` |
 | Ningún push que no sea fast-forward (ni borrado) a una rama protegida, se escriba como se escriba | hook de git `pre-push` (`hooks/factory-pre-push.mjs`, lo instala `factory install`); el guard `protected-push` veta `--no-verify` y `core.hooksPath` |
 | `main` no admite force-push ni borrado, ni siquiera saltándose lo anterior | protección de rama en GitHub (en el servidor) |

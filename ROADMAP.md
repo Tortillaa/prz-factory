@@ -239,6 +239,7 @@ Decisión del usuario: el repo es la fuente de las skills propias, los guard hoo
 - [x] **#55** Quitar la web del tablero y el plugin de Orca.
 - [x] **#56** Memoria de sesión copiada de RSC Harness 4.2.2 y cableada en `install`.
 - [x] **#57** Roadmap y CLAUDE.md sin tablero de control; se descartan las fases pendientes de piloto, presupuesto de review, plugin y tablero web.
+- [x] **#58** `factory update` y aviso de versión nueva en `doctor`: `install` guarda en `.prz-factory/.factory-managed` el commit instalado.
 
 ## Pendiente fuera del código
 
@@ -258,5 +259,5 @@ Revisión del repositorio entero tras el error del tablero web (`ENOENT` en `fac
 - [x] **#50** La línea de montaje parada se encoge a una franja en la web.
 - [x] **#51** `serve` compara rutas con `fs.realpathSync.native`: la CI de Windows falla con el nombre corto `RUNNER~1`.
 - [x] `.gitignore` no ignora `serve.json` ni `board.json`: el builder de #50 commiteó un `serve.json` de su tablero de prueba.
-- [ ] El comentario del merge dice "aprobado por una persona" cuando se pasa `--human` sobre una tarjeta que no esperaba aprobación.
+- [x] ~~El comentario del merge dice "aprobado por una persona" cuando se pasa `--human` sobre una tarjeta que no esperaba aprobación.~~ Descartada por el usuario (#53, 2026-12-02), junto con las tarjetas viejas del clon anterior (#26, #36 a #38).
 - [x] Un paso de `factory dispatch` cortado entre `worker-start` y `recordDispatch` deja la reserva sin `dispatch` (pasó con #46): `status` debería señalarla.

@@ -1,4 +1,4 @@
-# prz-factory
+<p><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/header-dark.svg"><img src=".github/assets/header-light.svg" width="100%" alt="Aitor Pérez — prz-factory · Node.js · Claude Code · Grok · Orca"></picture></p>
 
 Una fábrica de software para agentes de código: escribes una idea y un equipo de agentes la redacta, la construye, la revisa y la mergea.
 

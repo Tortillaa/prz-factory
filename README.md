@@ -1,230 +1,232 @@
 <p><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/header-dark.svg"><img src=".github/assets/header-light.svg" width="100%" alt="Aitor Pérez — prz-factory · Node.js · Claude Code · Grok · Orca"></picture></p>
 
-Una fábrica de software para agentes de código: escribes una idea y un equipo de agentes la redacta, la construye, la revisa y la mergea.
+A software factory for coding agents: you write down an idea, and a team of agents specs it, builds it, reviews it and merges it.
 
 [![CI](https://github.com/Tortillaa/prz-factory/actions/workflows/test.yml/badge.svg)](https://github.com/Tortillaa/prz-factory/actions/workflows/test.yml)
-[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-lightgrey)](LICENSE)
+[![MIT License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 ![Node ≥ 22](https://img.shields.io/badge/node-%E2%89%A5%2022-lightgrey)
-![0 dependencias](https://img.shields.io/badge/dependencias-0-lightgrey)
+![0 dependencies](https://img.shields.io/badge/dependencies-0-lightgrey)
 
-## En 30 segundos
+> **A note on language:** I built prz-factory for my own use, so the project itself is in Spanish, my native language. That includes the docs and some of the text you'll see while using it.
 
-Los agentes de código ya escriben buen código. Lo que falta para dejarlos trabajar solos es todo lo de alrededor: saber exactamente qué hay que hacer, que alguien revise con criterio, que nada llegue a `main` sin pasar los tests y que una persona decida lo que importa.
+## In 30 seconds
 
-prz-factory pone eso en código. Un tablero local (un archivo JSON que solo cambia el CLI) reparte cada tarjeta entre agentes con un solo rol cada uno, y un merge gate decide qué llega a `main`: lo pequeño entra solo; lo que toca el negocio te espera con una explicación y un comando para aprobar. Corre dentro de [Orca](https://www.onorca.dev/), que da a cada agente su propio git worktree, y funciona con Claude Code y con Grok.
+Coding agents already write good code. What's missing before you can leave them to it is everything around the code: knowing exactly what needs doing, having someone review it with judgement, making sure nothing reaches `main` without passing the tests, and keeping a person in charge of the decisions that matter.
 
-## Cómo funciona
+prz-factory turns all of that into code. A local board (a JSON file that only the CLI can change) hands each card to agents that have one role apiece, and a merge gate decides what reaches `main`: small changes land on their own, while anything that affects the business waits for you, with an explanation and a command to approve it. It runs inside [Orca](https://www.onorca.dev/), which gives every agent its own git worktree, and works with both Claude Code and Grok.
+
+## How it works
 
 ```mermaid
 flowchart LR
   idea([Idea]) --> spec[Spec Writer]
   spec --> build[Builder]
-  build --> panel{{Panel de review}}
-  panel -- falla --> build
-  panel -- aprueba --> merge[Agente de merge]
+  build --> panel{{Review panel}}
+  panel -- fails --> build
+  panel -- passes --> merge[Merge agent]
   merge --> gate[[Merge gate]]
-  gate -- seguro --> main([main])
-  gate -- negocio --> you([Tu aprobación])
+  gate -- safe --> main([main])
+  gate -- business --> you([Your approval])
   you --> main
 ```
 
-Una tarjeta recorre el tablero (`spec → ready → building → review → merge → done`), y en cada columna trabaja un agente distinto, en su propio worktree:
+A card moves across the board (`spec → ready → building → review → merge → done`), and a different agent works on it in each column, in its own worktree:
 
-1. **Spec Writer.** Lee el código, recorta la idea a lo mínimo que resuelve el problema y la escribe como tarjeta, con criterios de aceptación que se puedan probar y su riesgo. Si falta una decisión de producto, te pregunta en vez de inventarla.
-2. **Builder.** Construye la tarjeta en su rama, con los tests primero.
-3. **Panel de review.** Cuatro reviewers revisan el mismo commit en paralelo, cada uno desde una lente: qa, seguridad, código y operaciones. Basta un fallo para que la tarjeta vuelva al Builder.
-4. **Agente de merge.** Comprueba si el cambio toca el negocio y te lo explica en lenguaje claro.
-5. **Merge gate.** Aterriza solo el commit exacto que aprobó el panel, con `verify` en verde y por fast-forward. Si el cambio es de riesgo alto, lleva una etiqueta de negocio, toca una ruta sensible o es grande, lo retiene hasta que lo apruebes.
+1. **Spec Writer.** Reads the code, trims the idea down to the smallest thing that solves the problem and writes it up as a card, with testable acceptance criteria and a risk level. If a product decision is missing, it asks you instead of making one up.
+2. **Builder.** Builds the card on its own branch, tests first.
+3. **Review panel.** Four reviewers go over the same commit in parallel, each through a different lens: QA, security, code and operations. A single fail sends the card back to the Builder.
+4. **Merge agent.** Checks whether the change affects the business and explains it to you in plain language.
+5. **Merge gate.** Lands only the exact commit the panel approved, with `verify` green and as a fast-forward. If the change is high risk, carries a business label, touches a sensitive path or is large, the gate holds it until you approve it.
 
-Ningún agente puede saltarse un paso. Lo impiden el código del tablero, el gate y unos guards que vigilan cada comando: ver [Reglas para los agentes](#reglas-para-los-agentes).
+No agent can skip a step. The board's code, the gate and a set of guards that watch every command see to that: see [Agent rules](#agent-rules).
 
-## Resultados
+## Results
 
-Validado con agentes reales en este mismo repositorio. El detalle está en [docs/VALIDACION.md](docs/VALIDACION.md).
+Validated with real agents in this very repository. The full write-up is in [docs/VALIDACION.md](docs/VALIDACION.md) (in Spanish).
 
-| Caso | Qué pasó |
+| Case | What happened |
 |---|---|
-| Cambio pequeño (#11, título de la pestaña) | De la idea a `main` en **12 minutos, sin intervención**: spec, build, panel ligero y merge automático |
-| Cambio sensible (#9 y #10, hooks de git) | Panel completo; el gate lo **retuvo para aprobación** con qué cambia, por qué pregunta y cómo deshacerlo |
-| Rama desfasada (#6 y #8) | El gate **rebasó él solo** y mergeó sin volver a revisar, porque el cambio era idéntico al aprobado |
-| Arreglo de seguridad incompleto (#8) | El reviewer de seguridad encontró, con pruebas en git, nueve formas de saltarse el guard antes de aprobarlo |
-| Evals de las skills | Las 8 pasaron con agentes reales (Sonnet, Grok y Haiku) el 12 de noviembre de 2026 |
+| Small change (#11, tab title) | From idea to `main` in **12 minutes, hands-off**: spec, build, light panel and automatic merge |
+| Sensitive change (#9 and #10, git hooks) | Full panel; the gate **held it for approval**, stating what changes, why it was asking and how to undo it |
+| Stale branch (#6 and #8) | The gate **rebased it on its own** and merged without another review, because the change was identical to the approved one |
+| Incomplete security fix (#8) | The security reviewer found nine ways around the guard, each proven in git, before approving it |
+| Skill evals | All 8 passed with real agents (Sonnet, Grok and Haiku) on 12 November 2026 |
 
-## Inicio rápido
+## Quick start
 
-Necesitas Node 22 o superior, git, [Orca](https://www.onorca.dev/) y Claude Code. Si algún rol va a correr en Grok, también su CLI (`irm https://x.ai/cli/install.ps1 | iex` en Windows). No hay dependencias que instalar.
+You need Node 22 or later, git, [Orca](https://www.onorca.dev/) and Claude Code. If any role is going to run on Grok, you also need its CLI (`irm https://x.ai/cli/install.ps1 | iex` on Windows). There are no dependencies to install.
 
-**1. Una vez por máquina**, enseña a tus agentes a traer la fábrica. Esto instala la skill global `prz-factory-init`:
+**1. Once per machine**, teach your agents how to fetch the factory. This installs the global `prz-factory-init` skill:
 
 ```sh
 git clone --depth 1 https://github.com/Tortillaa/prz-factory.git prz-factory-tmp
 node prz-factory-tmp/bin/factory.mjs install --user
-rm -rf prz-factory-tmp      # en PowerShell: Remove-Item -Recurse -Force prz-factory-tmp
+rm -rf prz-factory-tmp      # in PowerShell: Remove-Item -Recurse -Force prz-factory-tmp
 ```
 
-**2. En tu proyecto**, abre un agente y dile:
+**2. In your project**, open an agent and tell it:
 
-> inicializa prz-factory
+> add prz-factory to this repo
 
-El agente copia la fábrica dentro del proyecto y te guía por la configuración: comprueba que los tests pasan, te pregunta qué merges quieres aprobar tú y escribe las reglas en el `CLAUDE.md`.
+The agent copies the factory into the project and walks you through the setup: it checks that the tests pass, asks which merges you want to approve yourself and writes the rules to `CLAUDE.md`.
 
-**3. Commitea** `.prz-factory/`, `.claude/` y `factory.config.json`. Cada agente trabaja en un worktree nuevo y los necesita.
+**3. Commit** `.prz-factory/`, `.claude/` and `factory.config.json`. Every agent works in a fresh worktree and needs them there.
 
-**4. Arranca:** pide un cambio al agente del IDE en el chat (skill `factory-intake`) y, en una sesión de Claude Code dentro de Orca, pide `/factory-run` ("arranca la fábrica").
+**4. Start it up:** ask the agent in your IDE for a change (the `factory-intake` skill) and, in a Claude Code session inside Orca, run `/factory-run`.
 
-## Uso diario
+## Day-to-day use
 
-A partir de aquí, `factory` es `node .prz-factory/bin/factory.mjs`. Para teclear solo `factory`, ejecuta `npm link` dentro de `.prz-factory`.
+From here on, `factory` stands for `node .prz-factory/bin/factory.mjs`. To type just `factory`, run `npm link` inside `.prz-factory`.
 
-| Para | Haz |
+| To | Do this |
 |---|---|
-| Pedir un cambio | díselo al agente del IDE en el chat: la skill `factory-intake` redacta la tarjeta, te pregunta lo que el código no decide y la crea en Ready |
-| Poner la fábrica a trabajar | `/factory-run` en una sesión de Claude Code dentro de Orca |
-| Ver qué pasa | `factory status` |
-| Aprobar un merge que te espera | `factory merge <id> --sha <sha> --human` |
-| Contestar una pregunta de un agente | un comentario en la tarjeta (`factory comment`) y devuélvela a su columna (`factory move`) |
-| Borrar una tarjeta que descartas | `factory delete <id> --yes` (se niega si tiene un claim o si otra tarjeta abierta depende de ella; te dice la rama y el worktree que dejó) |
-| Ver cuánto ha costado | `factory report`: workers y minutos por rol, modelo y tarjeta |
-| Parar | pide "stop" al coordinador |
-| Limpiar worktrees y ramas de tarjetas terminadas | `factory cleanup --apply` |
-| Actualizar la fábrica | `factory update`: clona la última versión, reemplaza `.prz-factory/` y las skills y no toca tu configuración; `factory doctor` avisa cuando hay una nueva |
+| Request a change | Tell the agent in your IDE: the `factory-intake` skill writes the card, asks you whatever the code can't answer and creates it in Ready |
+| Put the factory to work | `/factory-run` in a Claude Code session inside Orca |
+| See what's going on | `factory status` |
+| Approve a merge that's waiting for you | `factory merge <id> --sha <sha> --human` |
+| Answer an agent's question | Comment on the card (`factory comment`) and move it back to its column (`factory move`) |
+| Delete a card you've dropped | `factory delete <id> --yes` (it refuses if the card is claimed or another open card depends on it, and tells you which branch and worktree were left behind) |
+| See what it has cost | `factory report`: workers and minutes by role, model and card |
+| Stop | Tell the coordinator to "stop" |
+| Clean up worktrees and branches from finished cards | `factory cleanup --apply` |
+| Update the factory | `factory update`: clones the latest version and replaces `.prz-factory/` and the skills, leaving your configuration alone; `factory doctor` tells you when there's a new one |
 
-`factory --help` lista todos los comandos, y [docs/GUIA.md](docs/GUIA.md) explica el día a día paso a paso.
+`factory --help` lists every command, and [docs/GUIA.md](docs/GUIA.md) (in Spanish) covers day-to-day work step by step.
 
-## Despliegue
+## Deployment
 
-Lo que hace `prz-factory-init` por dentro, para instalar sin la skill, con Grok o a mano.
+This is what `prz-factory-init` does under the hood, in case you want to install without the skill, with Grok or by hand.
 
-### Instalar
+### Install
 
-Pídeselo al agente con la ruta completa:
+Ask your agent, giving it the full path:
 
-> Instala prz-factory en este repositorio: clona `https://github.com/Tortillaa/prz-factory.git` con `git clone --depth 1` en la carpeta `.prz-factory-src`, ejecuta `node .prz-factory-src/bin/factory.mjs install .`, borra `.prz-factory-src` y después sigue la skill factory-onboard que se acaba de instalar.
+> Install prz-factory in this repository: clone `https://github.com/Tortillaa/prz-factory.git` with `git clone --depth 1` into the `.prz-factory-src` folder, run `node .prz-factory-src/bin/factory.mjs install .`, delete `.prz-factory-src` and then follow the factory-onboard skill you've just installed.
 
-O hazlo tú, en la terminal del proyecto:
+Or do it yourself, from the project's terminal:
 
 ```sh
 git clone --depth 1 https://github.com/Tortillaa/prz-factory.git .prz-factory-src
 node .prz-factory-src/bin/factory.mjs install .
-rm -rf .prz-factory-src      # en PowerShell: Remove-Item -Recurse -Force .prz-factory-src
+rm -rf .prz-factory-src      # in PowerShell: Remove-Item -Recurse -Force .prz-factory-src
 ```
 
-El clon va dentro del proyecto para que el guard `delete-outside` deje borrarlo. Para actualizar, repite las mismas tres líneas. La instalación deja esto:
+The clone goes inside the project so that the `delete-outside` guard allows it to be deleted. To update, run the same three lines again. This is what the install leaves behind:
 
-| Carpeta o archivo | Qué es |
+| Folder or file | What it is |
 |---|---|
-| `.prz-factory/` | El CLI, los guards y las skills |
-| `.claude/skills/` | Las skills que leen los agentes (Claude Code y Grok) |
-| `.claude/hooks/` y `.claude/settings.json` | Los guards de seguridad y la memoria de sesión |
-| `factory.config.json` | La configuración del proyecto |
+| `.prz-factory/` | The CLI, the guards and the skills |
+| `.claude/skills/` | The skills the agents read (Claude Code and Grok) |
+| `.claude/hooks/` and `.claude/settings.json` | The safety guards and the session memory |
+| `factory.config.json` | The project's configuration |
 
-### Configurar
+### Configure
 
-Es lo que hace la skill `factory-onboard`, paso a paso:
+This is what the `factory-onboard` skill does, step by step:
 
-1. En `factory.config.json`, los comandos de `verify`, las rutas sensibles (`merge.humanPaths`) y el modelo de cada rol (`agents`).
-2. Las reglas en el `CLAUDE.md` del proyecto: `factory agents-md`.
-3. La comprobación: `factory doctor`. Todo debe salir en verde.
-4. Si algún rol corre en Grok, `grok --trust inspect` una vez en la carpeta del proyecto.
+1. In `factory.config.json`, set the `verify` commands, the sensitive paths (`merge.humanPaths`) and the model for each role (`agents`).
+2. Add the rules to the project's `CLAUDE.md`: `factory agents-md`.
+3. Check the setup: `factory doctor`. Everything should come out green.
+4. If any role runs on Grok, run `grok --trust inspect` once in the project folder.
 
-### Quitar
+### Uninstall
 
-Borra `.prz-factory/`, las carpetas de `.claude/skills/` que tienen un archivo `.factory-managed`, `.claude/hooks/factory-guard.mjs`, `.claude/hooks/factory-memory.mjs`, `.claude/hooks/rsc/`, las entradas de `factory-guard` y `factory-memory` en `.claude/settings.json`, el bloque `prz-factory` de `CLAUDE.md` y `factory.config.json`.
+Delete `.prz-factory/`, the folders in `.claude/skills/` that contain a `.factory-managed` file, `.claude/hooks/factory-guard.mjs`, `.claude/hooks/factory-memory.mjs`, `.claude/hooks/rsc/`, the `factory-guard` and `factory-memory` entries in `.claude/settings.json`, the `prz-factory` block in `CLAUDE.md`, and `factory.config.json`.
 
-## Reglas para los agentes
+## Agent rules
 
-Cada regla la hace cumplir el código, no la buena voluntad del agente. `factory agents-md` escribe el resumen en el `CLAUDE.md` (o `AGENTS.md`) de cada proyecto, y cada skill repite las de su rol en su sección "Never".
+Every rule is enforced by code, not by the agent's goodwill. `factory agents-md` writes the summary to each project's `CLAUDE.md` (or `AGENTS.md`), and each skill repeats the ones for its role in its "Never" section.
 
-| Regla | Quién la hace cumplir |
+| Rule | What enforces it |
 |---|---|
-| El tablero se lee y se cambia solo con el CLI `factory`, nunca editando `board.json` | `src/store.mjs`: lock y escritura atómica |
-| Una tarjeta entra en Ready solo si pasa `factory lint`, y sale solo con sus dependencias en Done | `src/store.mjs`, `src/ticket.mjs` |
-| Un agente por tarjeta (y uno por lente en la revisión); cada uno en su worktree, nunca en el checkout principal | `claim` en `src/store.mjs`, `startLane` en `src/lanes.mjs` |
-| Cada rol solo puede pasar la tarjeta a sus columnas; ninguno la mueve a Done | `LANES` en `src/lanes.mjs` |
-| Solo el merge gate aterriza código: el commit exacto que aprobó todo el panel, con `verify` en verde | `src/merge.mjs` |
-| Lo que toca el negocio lo aprueba una persona: riesgo High, etiquetas `auth`, `payments`, `pricing`, `schema`, `ops`, rutas sensibles o un diff grande | `src/merge.mjs`, `merge` en `factory.config.json` |
-| Un agente puede subir una tarjeta a revisión humana, nunca bajarla; nunca usa `--human` ni `--force` | skills; el gate solo acepta `--human` con la etiqueta `merge-approval`, que solo pone él |
-| Borrar una tarjeta es cosa de la persona: `factory delete` exige `--yes`, y las skills lo prohíben salvo petición expresa | `deleteCard` en `src/store.mjs`; skill `factory-board` |
-| Nada de `git merge`, commit o push sobre la rama base desde un worker | guard `protected-push` |
-| Ningún push que no sea fast-forward (ni borrado) a una rama protegida, se escriba como se escriba | hook de git `pre-push` (`hooks/factory-pre-push.mjs`, lo instala `factory install`); el guard `protected-push` veta `--no-verify` y `core.hooksPath` |
-| `main` no admite force-push ni borrado, ni siquiera saltándose lo anterior | protección de rama en GitHub (en el servidor) |
-| No leer `.env` ni archivos de claves; no escribir claves literales | guards `secrets` y `key-literals` |
-| Borrados recursivos solo dentro del proyecto | guard `delete-outside` |
-| La sesión de la persona recuerda lo que se hizo, los archivos a medias y las lecciones; los workers y reviewers no heredan nada (solo en el checkout principal) y un fallo nunca bloquea la sesión | `hooks/factory-memory.mjs`; la memoria es la de [RSC Harness](https://github.com/ericrisco/rsc-harness) (MIT, copia sin editar en `hooks/rsc/`) |
-| No inventar una decisión de producto: la tarjeta va a `blocked` con la pregunta | skills `factory-spec`, `factory-build`, `factory-review` |
-| El mínimo código que resuelve la tarjeta; el que no debería existir se devuelve | skills `ponytail` y `ponytail-review` |
-| Una pantalla no sale con aspecto de "hecha por IA" (degradados morados, brillos, emojis, textos que gritan): sigue la dirección de la tarjeta | skill `unslop`, en el Spec Writer, el Builder y la lente `code` |
-| Un cambio de pantalla se entrega con una línea `Design:` y una captura de lo que se vio (o `--no-screenshot` y el motivo), y la lente `code` lo aprueba diciendo cómo lo miró | `handoff` y `verdict` en `src/lanes.mjs`, `ui.paths` en `factory.config.json` |
-| Commits y comentarios en un formato único, con evidencias | `skills/factory-board/references/writing-standard.md` |
-| Un agente que ya no se usa se elimina solo: su terminal al terminar su trabajo y su workspace cuando la tarjeta llega a Done, sin depender del coordinador | `factory dispatch` (`src/dispatch.mjs`), `findLeftovers` en `src/cleanup.mjs` |
-| Cada agente se llama en Orca como el rol que asume (`Builder #N`, `Reviewer qa #N`, `Agente de merge #N`…), también cuando comparte workspace con otro rol | `roleTitle` en `src/run.mjs`, `factory dispatch` (`src/dispatch.mjs`) |
-| A la décima ronda fallida, o al segundo worker caído, la tarjeta para y espera a una persona | `sendBack` en `src/store.mjs`, `reclaim` en `src/run.mjs` |
+| The board is read and changed only through the `factory` CLI, never by editing `board.json` | `src/store.mjs`: lock and atomic writes |
+| A card enters Ready only if it passes `factory lint`, and leaves only once its dependencies are Done | `src/store.mjs`, `src/ticket.mjs` |
+| One agent per card (and one per lens in review), each in its own worktree, never in the main checkout | `claim` in `src/store.mjs`, `startLane` in `src/lanes.mjs` |
+| Each role can only move the card to its own columns; none of them can move it to Done | `LANES` in `src/lanes.mjs` |
+| Only the merge gate lands code: the exact commit the whole panel approved, with `verify` green | `src/merge.mjs` |
+| Anything that affects the business is approved by a person: High risk, the labels `auth`, `payments`, `pricing`, `schema` and `ops`, sensitive paths or a large diff | `src/merge.mjs`, `merge` in `factory.config.json` |
+| An agent can escalate a card to human review but never downgrade it, and never uses `--human` or `--force` | skills; the gate only accepts `--human` with the `merge-approval` label, which only the gate itself can add |
+| Deleting a card is up to the person: `factory delete` requires `--yes`, and the skills forbid it unless explicitly asked | `deleteCard` in `src/store.mjs`; `factory-board` skill |
+| No `git merge`, commit or push on the base branch from a worker | `protected-push` guard |
+| No non-fast-forward push (or deletion) on a protected branch, however the command is written | git `pre-push` hook (`hooks/factory-pre-push.mjs`, installed by `factory install`); the `protected-push` guard blocks `--no-verify` and `core.hooksPath` |
+| `main` can't be force-pushed or deleted, even by getting around all of the above | GitHub branch protection (server-side) |
+| No reading `.env` or key files; no writing literal keys | `secrets` and `key-literals` guards |
+| Recursive deletes only inside the project | `delete-outside` guard |
+| The person's session remembers what was done, half-finished files and lessons learned; workers and reviewers inherit nothing (main checkout only), and a failure never blocks the session | `hooks/factory-memory.mjs`; the memory comes from [RSC Harness](https://github.com/ericrisco/rsc-harness) (MIT, unedited copy in `hooks/rsc/`) |
+| Never make up a product decision: the card goes to `blocked` with the question | `factory-spec`, `factory-build` and `factory-review` skills |
+| The least code that solves the card; code that shouldn't exist gets sent back | `ponytail` and `ponytail-review` skills |
+| No screen ships looking "AI-made" (purple gradients, glows, emojis, shouty copy): it follows the direction set in the card | `unslop` skill, in the Spec Writer, the Builder and the `code` lens |
+| A screen change is handed over with a `Design:` line and a screenshot of the result (or `--no-screenshot` and the reason), and the `code` lens states how it looked at it when approving | `handoff` and `verdict` in `src/lanes.mjs`, `ui.paths` in `factory.config.json` |
+| Commits and comments follow a single format, with evidence | `skills/factory-board/references/writing-standard.md` |
+| An agent that's no longer needed is removed automatically: its terminal when it finishes its work, its workspace when the card reaches Done, without relying on the coordinator | `factory dispatch` (`src/dispatch.mjs`), `findLeftovers` in `src/cleanup.mjs` |
+| Each agent is named in Orca after the role it takes on (`Builder #N`, `Reviewer qa #N`, `Agente de merge #N`…), even when it shares a workspace with another role | `roleTitle` in `src/run.mjs`, `factory dispatch` (`src/dispatch.mjs`) |
+| After the tenth failed round, or the second crashed worker, the card stops and waits for a person | `sendBack` in `src/store.mjs`, `reclaim` in `src/run.mjs` |
 
-Los guards (`hooks/factory-guard.mjs`) funcionan igual con Claude Code y con Grok.
+The guards (`hooks/factory-guard.mjs`) work the same way with Claude Code and Grok.
 
-**Modelo de amenaza.** Las barreras locales (guards, hooks y el merge gate) protegen contra **errores**: un agente que hace algo mal por despiste o por una mala instrucción. No intentan parar a un agente que se las quiere saltar a propósito, porque todo lo que corre en la máquina se puede deshacer desde la máquina. Esa garantía la da el servidor: en este repo, `main` está protegida en GitHub contra force-push y borrado. En otro proyecto, activa lo mismo en su repositorio (Settings → Branches; en repos privados requiere GitHub Pro).
+**Threat model.** The local barriers (guards, hooks and the merge gate) protect against **mistakes**: an agent that gets something wrong through carelessness or a bad instruction. They don't try to stop an agent that sets out to bypass them, because anything that runs on the machine can be undone from the machine. That guarantee has to come from the server: in this repo, GitHub protects `main` against force-pushes and deletion. In other projects, turn on the same protection in the repository (Settings → Branches; private repos need GitHub Pro).
 
-## Roles de agentes
+## Agent roles
 
-Cada rol es un worker de Orca en su propio worktree, y carga su skill solo, por la tarea que recibe. El modelo de cada uno se elige en `agents` de `factory.config.json`; un proyecto recién instalado corre todos en Claude.
+Each role is an Orca worker in its own worktree, and loads its skill on its own based on the task it's given. You choose each role's model under `agents` in `factory.config.json`; a freshly installed project runs them all on Claude.
 
-| Rol | Trabaja en | Termina con | Skill | Modelo en este repo |
+| Role | Works in | Finishes with | Skill | Model in this repo |
 |---|---|---|---|---|
-| **Coordinador**: lanza a los demás con `factory dispatch`, reconcilia el tablero y te trae cada solicitud. Nunca redacta, construye, revisa ni mergea | — | — | `factory-run` | el de tu sesión |
-| **Recepción**: el agente del IDE; convierte lo que pides en el chat en tarjetas. Nunca construye ni revisa | chat | `factory add` a `ready` (o `backlog`) | `factory-intake` + `factory-spec` + `ponytail` | el de tu sesión |
-| **Spec Writer**: para las ideas que dejas en `spec` sin redactar | `spec` | `handoff` a `ready` o `blocked` | `factory-spec` + `ponytail` | Claude Sonnet 5.5, con advisor Fable 5.2 |
-| **Builder** | `building` | `handoff` a `review` o `blocked` | `factory-build` + `ponytail` | Claude Sonnet 5.5, con advisor Fable 5.2 |
-| **Reviewers**, uno por lente | `review` | `verdict`: pass, fail o escalar | `factory-review` + `ponytail-review` | Claude Sonnet 5.5, esfuerzo alto (Grok 4.7 cuando tiene saldo) |
-| **Agente de merge** | `merge` | `merge`, o `handoff` a `blocked` | `factory-merge` | Claude Haiku 5.5 |
-| **QA**: solo para tarjetas con la etiqueta `qa`; prueba lo que ya está en la rama base | `qa` | `merge` (cierra la tarjeta) | `factory-qa` | Claude |
+| **Coordinator**: launches the others with `factory dispatch`, reconciles the board and brings you every request. Never specs, builds, reviews or merges | — | — | `factory-run` | your session's |
+| **Intake**: the agent in your IDE; turns what you ask for in the chat into cards. Never builds or reviews | chat | `factory add` to `ready` (or `backlog`) | `factory-intake` + `factory-spec` + `ponytail` | your session's |
+| **Spec Writer**: for ideas you leave in `spec` without writing them up | `spec` | `handoff` to `ready` or `blocked` | `factory-spec` + `ponytail` | Claude Sonnet 5.5, with Fable 5.2 as advisor |
+| **Builder** | `building` | `handoff` to `review` or `blocked` | `factory-build` + `ponytail` | Claude Sonnet 5.5, with Fable 5.2 as advisor |
+| **Reviewers**, one per lens | `review` | `verdict`: pass, fail or escalate | `factory-review` + `ponytail-review` | Claude Sonnet 5.5, high effort (Grok 4.7 when it has credit) |
+| **Merge agent** | `merge` | `merge`, or `handoff` to `blocked` | `factory-merge` | Claude Haiku 5.5 |
+| **QA**: only for cards labelled `qa`; tests what's already on the base branch | `qa` | `merge` (closes the card) | `factory-qa` | Claude |
 
-Qué mira cada lente del panel (`skills/factory-review/references/lenses.md`). Una tarjeta de riesgo Low sin etiqueta de negocio pasa solo por `qa` y `code`:
+What each lens on the panel looks at (`skills/factory-review/references/lenses.md`). A Low-risk card with no business label only goes through `qa` and `code`:
 
-| Lente | Su pregunta |
+| Lens | The question it asks |
 |---|---|
-| `qa` | ¿Hace lo que dice la tarjeta, y hay un test que lo notaría si dejara de hacerlo? |
-| `security` | ¿Se puede abusar de este cambio? |
-| `code` | ¿Es el cambio correcto, y hace falta cada línea? |
-| `ops` | ¿Qué le hace esto al negocio y al producto en marcha? |
+| `qa` | Does it do what the card says, and is there a test that would notice if it stopped? |
+| `security` | Can this change be abused? |
+| `code` | Is this the right change, and is every line needed? |
+| `ops` | What does this do to the business and to the product in production? |
 
-El advisor es una herramienta de Claude Code: el modelo lo consulta en las partes difíciles y el advisor aconseja sin tocar archivos. Se activa con `"advisorModel": "fable"` en `.claude/settings.json`; sin él, el Spec Writer y el Builder recurren a un subagente Opus.
+The advisor is a Claude Code tool: the model consults it on the hard parts, and it gives advice without touching any files. Turn it on with `"advisorModel": "fable"` in `.claude/settings.json`; without it, the Spec Writer and the Builder fall back on an Opus subagent.
 
 ## Skills
 
-`skills/` es la fuente. `factory install` las copia a `.claude/skills/` de cada proyecto, y los agentes las eligen solos por su descripción: ninguna hay que invocarla a mano.
+`skills/` is the source. `factory install` copies them to each project's `.claude/skills/`, and agents pick them on their own from their descriptions, so you never have to invoke one by hand.
 
-Cada rol carga la suya (ver [Roles de agentes](#roles-de-agentes)): `factory-run`, `factory-spec`, `factory-build`, `factory-review`, `factory-merge` y `factory-qa`. Además:
+Each role loads its own (see [Agent roles](#agent-roles)): `factory-run`, `factory-spec`, `factory-build`, `factory-review`, `factory-merge` and `factory-qa`. There are also:
 
-| Skill | Quién la usa | Para qué |
+| Skill | Who uses it | What it's for |
 |---|---|---|
-| `factory-board` | Todos | Leer y cambiar el tablero con el CLI; incluye el estándar de escritura |
-| `factory-intake` | El agente del IDE (Recepción) | Convertir lo que pides en el chat en tarjetas, con preguntas en el chat y creadas en Ready |
-| `ponytail` | Spec Writer y Builder | El mínimo cambio que resuelve el problema entero |
-| `ponytail-review` | Reviewers | Revisar como quien recibirá el aviso cuando falle |
-| `unslop` | Spec Writer, Builder y la lente `code`, cuando la tarjeta cambia una pantalla | Auditar la interfaz, fijar una dirección propia del producto y corregirla en nueve pasadas (espaciado, color, iconos, textos, tipografía, maquetación, detalles, visuales y movimiento) |
-| `factory-lint` | Tú, con un agente | Escribir o repasar tarjetas a mano |
-| `factory-collect` | Tú, con un agente | Buscar problemas en el código y convertirlos en tarjetas |
-| `factory-onboard` | Tú, con un agente | Configurar la fábrica en un proyecto, o repararla si `doctor` falla |
-| `prz-factory-init` | Tú, con un agente, en cualquier repo | Traer la fábrica a un proyecto o actualizarla. Vive en `user-skills/` y se instala una vez por máquina con `factory install --user` |
+| `factory-board` | Everyone | Reading and changing the board through the CLI; includes the writing standard |
+| `factory-intake` | The agent in your IDE (Intake) | Turning what you ask for in the chat into cards, asking its questions there and creating them in Ready |
+| `ponytail` | Spec Writer and Builder | The smallest change that solves the whole problem |
+| `ponytail-review` | Reviewers | Reviewing like the person who'll get the call when it breaks |
+| `unslop` | Spec Writer, Builder and the `code` lens, when the card changes a screen | Auditing the interface, setting a direction that belongs to the product and fixing it in nine passes (spacing, colour, icons, copy, type, layout, details, visuals and motion) |
+| `factory-lint` | You, with an agent | Writing or going over cards by hand |
+| `factory-collect` | You, with an agent | Finding problems in the code and turning them into cards |
+| `factory-onboard` | You, with an agent | Setting up the factory in a project, or repairing it if `doctor` fails |
+| `prz-factory-init` | You, with an agent, in any repo | Bringing the factory into a project or updating it. Lives in `user-skills/` and is installed once per machine with `factory install --user` |
 
-## Desarrollo
+## Development
 
 ```sh
-npm test                                   # suite completa (Node test runner)
-node --test --test-name-pattern "<nombre>" "test/*.test.mjs"
-node bin/factory.mjs install .             # tras tocar skills/ u hooks/: refresca las copias de .claude/
-node bin/factory.mjs eval [caso]           # evals de skills con un agente real (usa tu cuenta)
+npm test                                   # full suite (Node test runner)
+node --test --test-name-pattern "<name>" "test/*.test.mjs"
+node bin/factory.mjs install .             # after touching skills/ or hooks/: refreshes the copies in .claude/
+node bin/factory.mjs eval [case]           # skill evals with a real agent (uses your account)
 ```
 
-Los cambios llegan a `main` por pull request; CI ejecuta `npm test` en Linux, macOS y Windows con Node 22 y 24. El guard `protected-push` impide el push directo a `main` desde una sesión de agente. Lo que se mergea en `main` es la versión que recibe cada proyecto al instalar o actualizar.
+Changes reach `main` through pull requests; CI runs `npm test` on Linux, macOS and Windows with Node 22 and 24. The `protected-push` guard blocks direct pushes to `main` from an agent session. Whatever is merged into `main` is the version every project gets when it installs or updates.
 
-| Documento | Contenido |
+| Document | Contents |
 |---|---|
-| [CLAUDE.md](CLAUDE.md) | Arquitectura: tablero, lanes, merge gate, coordinador y guards |
-| [ROADMAP.md](ROADMAP.md) | El plan por fases, con su estado |
-| [docs/GUIA.md](docs/GUIA.md) | Guía de uso para quien trabaja con la fábrica |
-| [docs/VALIDACION.md](docs/VALIDACION.md) | Pruebas con agentes reales: tiempos, coste y fallos |
+| [CLAUDE.md](CLAUDE.md) | Architecture: board, lanes, merge gate, coordinator and guards |
+| [ROADMAP.md](ROADMAP.md) | The phased plan and its status |
+| [docs/GUIA.md](docs/GUIA.md) | User guide for anyone working with the factory (in Spanish) |
+| [docs/VALIDACION.md](docs/VALIDACION.md) | Tests with real agents: timings, cost and failures (in Spanish) |
 
-## Licencia y créditos
+## License and credits
 
-[MIT](LICENSE). Inspirada en [super-board](https://github.com/EricTechPro/super-board) (MIT), con tablero propio en un archivo local en lugar de GitHub Projects y merges locales por fast-forward. Incluye sin modificar [ponytail](https://github.com/DietrichGebert/ponytail) (MIT) y [unslop](https://github.com/heydamir/unslop), de Damir Sokolovsky ([@heydamir](https://x.com/heydamir)) (CC BY 4.0), cada una con su licencia, y la memoria de sesión de [RSC Harness](https://github.com/ericrisco/rsc-harness) (MIT), de Eric Risco.
+[MIT](LICENSE). Inspired by [super-board](https://github.com/EricTechPro/super-board) (MIT), with its own board in a local file instead of GitHub Projects and local fast-forward merges. It includes, unmodified, [ponytail](https://github.com/DietrichGebert/ponytail) (MIT) and [unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)) (CC BY 4.0), each under its own license, plus the session memory from [RSC Harness](https://github.com/ericrisco/rsc-harness) (MIT) by Eric Risco.

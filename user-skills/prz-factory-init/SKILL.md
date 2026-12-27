@@ -53,6 +53,6 @@ file the user owns: name it, do not overwrite it.
 - **Update** (the config was kept): run `node .prz-factory/bin/factory.mjs doctor`, report it, and
   list the files to commit. Nothing else changes: the project's configuration is the user's.
 
-Either way, end by telling the user to commit `.prz-factory/`, `.claude/` and
+Either way, end by telling the user to commit `.prz-factory/`, `.claude/`, `.gitattributes` and
 `factory.config.json` (every worker runs in a fresh worktree and needs them). Commit only if they
 ask.

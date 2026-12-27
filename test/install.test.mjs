@@ -209,6 +209,37 @@ test('install leaves alone a .claude/hooks/rsc folder that is not the factory on
   assert.match(report.hooks.skipped[0], /not managed by the factory/);
 });
 
+// The committed copies must not count as the project's own code in GitHub's language stats.
+test('install marks its copies as vendored in .gitattributes, once, keeping what the user wrote', () => {
+  const read = (dir) => fs.readFileSync(path.join(dir, '.gitattributes'), 'utf8');
+  const dir = tmpRepo();
+  assert.equal(install(dir).gitattributes.status, 'created');
+  assert.equal(read(dir), '.prz-factory/** linguist-vendored\n.claude/** linguist-vendored\n');
+  assert.equal(install(dir).gitattributes.status, 'kept');
+  assert.equal(read(dir), '.prz-factory/** linguist-vendored\n.claude/** linguist-vendored\n');
+  const attr = (file) => execFileSync('git', ['check-attr', 'linguist-vendored', file], { cwd: dir, encoding: 'utf8' }).trim();
+  assert.match(attr('.prz-factory/src/store.mjs'), /: set$/);
+  assert.match(attr('.claude/hooks/rsc/session-memory-core.mjs'), /: set$/);
+  assert.match(attr('src/app.py'), /: unspecified$/);
+
+  // An existing file keeps its lines, its line endings and the user's own choice for a pattern.
+  const own = tmpRepo();
+  fs.writeFileSync(path.join(own, '.gitattributes'), '* text=auto\r\n.claude/** -linguist-vendored');
+  assert.equal(install(own).gitattributes.status, 'updated');
+  assert.equal(read(own), '* text=auto\r\n.claude/** -linguist-vendored\r\n.prz-factory/** linguist-vendored\r\n');
+});
+
+test('install leaves .gitattributes alone in the factory itself and next to a foreign .prz-factory', () => {
+  const file = path.join(FACTORY_ROOT, '.gitattributes');
+  const before = fs.readFileSync(file, 'utf8');
+  assert.equal(install(FACTORY_ROOT).gitattributes.status, 'skipped');
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+  const dir = tmpRepo();
+  fs.mkdirSync(path.join(dir, '.prz-factory'));
+  assert.equal(install(dir).gitattributes.status, 'skipped');
+  assert.ok(!fs.existsSync(path.join(dir, '.gitattributes')));
+});
+
 test('copyTree copies nested folders and files with non-ASCII names', () => {
   const src = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-copy-'));
   fs.mkdirSync(path.join(src, 'dé'));

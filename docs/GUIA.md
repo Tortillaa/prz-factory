@@ -81,6 +81,7 @@ rm -rf .prz-factory-src      # en PowerShell: Remove-Item -Recurse -Force .prz-f
 | `.claude/skills/` | Las skills que leen los agentes (Claude Code y Grok) |
 | `.claude/settings.json` y `.claude/hooks/` | Los guards de seguridad |
 | `factory.config.json` | Tu configuración |
+| `.gitattributes` | Dos líneas que marcan `.prz-factory/` y `.claude/` como código de terceros, para que GitHub no los cuente en los lenguajes del proyecto |
 
 A partir de aquí, el comando de la fábrica es `node .prz-factory/bin/factory.mjs`. En esta guía se escribe `factory` para abreviar: si quieres teclear solo `factory`, ejecuta `npm link` dentro de `.prz-factory`. Comprueba que todo está bien con `node .prz-factory/bin/factory.mjs doctor`.
 
@@ -140,7 +141,7 @@ factory agents-md                 # escribe las reglas del proyecto en CLAUDE.md
 git add -A && git commit -m "Instala prz-factory"
 ```
 
-Hay que commitear `.prz-factory/`, `.claude/` y `factory.config.json`: cada agente trabaja en un worktree nuevo y los necesita.
+Hay que commitear `.prz-factory/`, `.claude/`, `.gitattributes` y `factory.config.json`: cada agente trabaja en un worktree nuevo y los necesita.
 
 ---
 

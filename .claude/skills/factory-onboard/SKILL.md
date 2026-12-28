@@ -101,7 +101,7 @@ Writes the managed block (between `prz-factory:begin` / `prz-factory:end`) into 
 
 ## 7 · Commit and first card
 
-Show `git status` and offer to commit `.prz-factory/`, `.claude/`, `factory.config.json` and the agents file
+Show `git status` and offer to commit `.prz-factory/`, `.claude/`, `.gitattributes`, `factory.config.json` and the agents file
 (`🔧 [chore] factory: set up prz-factory`): workers in new worktrees only get the skills and
 guards if they are committed. Commit only when the user says yes.
 

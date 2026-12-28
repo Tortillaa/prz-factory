@@ -70,7 +70,7 @@ rm -rf prz-factory-tmp      # in PowerShell: Remove-Item -Recurse -Force prz-fac
 
 The agent copies the factory into the project and walks you through the setup: it checks that the tests pass, asks which merges you want to approve yourself and writes the rules to `CLAUDE.md`.
 
-**3. Commit** `.prz-factory/`, `.claude/` and `factory.config.json`. Every agent works in a fresh worktree and needs them there.
+**3. Commit** `.prz-factory/`, `.claude/`, `.gitattributes` and `factory.config.json`. Every agent works in a fresh worktree and needs them there.
 
 **4. Start it up:** ask the agent in your IDE for a change (the `factory-intake` skill) and, in a Claude Code session inside Orca, run `/factory-run`.
 
@@ -119,6 +119,7 @@ The clone goes inside the project so that the `delete-outside` guard allows it t
 | `.claude/skills/` | The skills the agents read (Claude Code and Grok) |
 | `.claude/hooks/` and `.claude/settings.json` | The safety guards and the session memory |
 | `factory.config.json` | The project's configuration |
+| `.gitattributes` | Two lines that mark `.prz-factory/` and `.claude/` as vendored, so GitHub doesn't count them in the project's languages |
 
 ### Configure
 
@@ -131,7 +132,7 @@ This is what the `factory-onboard` skill does, step by step:
 
 ### Uninstall
 
-Delete `.prz-factory/`, the folders in `.claude/skills/` that contain a `.factory-managed` file, `.claude/hooks/factory-guard.mjs`, `.claude/hooks/factory-memory.mjs`, `.claude/hooks/rsc/`, the `factory-guard` and `factory-memory` entries in `.claude/settings.json`, the `prz-factory` block in `CLAUDE.md`, and `factory.config.json`.
+Delete `.prz-factory/`, the folders in `.claude/skills/` that contain a `.factory-managed` file, `.claude/hooks/factory-guard.mjs`, `.claude/hooks/factory-memory.mjs`, `.claude/hooks/rsc/`, the `factory-guard` and `factory-memory` entries in `.claude/settings.json`, the `prz-factory` block in `CLAUDE.md`, the two `linguist-vendored` lines in `.gitattributes`, and `factory.config.json`.
 
 ## Agent rules
 

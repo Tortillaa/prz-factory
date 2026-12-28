@@ -1,5 +1,6 @@
 // Installs the factory into a target project: copies each skill under skills/ into
-// <target>/.claude/skills/<name>/ and writes factory.config.json when it is missing.
+// <target>/.claude/skills/<name>/, writes factory.config.json when it is missing and marks the copies
+// as vendored in .gitattributes.
 // A skill folder the factory did not create (no marker file) is never touched.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -129,6 +130,22 @@ function vendorRuntime(target, factoryRoot) {
   return { dir: dest, status: existed ? 'updated' : 'installed', version, commit };
 }
 
+// The factory's copies are committed, so GitHub would count them as the project's own code and could
+// label a Python project as JavaScript. Marks them as vendored in the project's .gitattributes; a line
+// that already sets linguist-vendored for the same pattern is the user's choice and stays.
+const VENDORED_PATTERNS = [`${RUNTIME_DIR}/**`, '.claude/**'];
+function markVendored(target) {
+  const file = path.join(target, '.gitattributes');
+  if (!fs.existsSync(path.join(target, RUNTIME_DIR, MARKER))) return { file, status: 'skipped', reason: `no ${RUNTIME_DIR}/ managed by the factory` };
+  const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  const lines = text.split(/\r?\n/).map((l) => l.trim().split(/\s+/));
+  const missing = VENDORED_PATTERNS.filter((p) => !lines.some(([pattern, ...attrs]) => pattern === p && attrs.some((a) => /^[-!]?linguist-vendored(=|$)/.test(a))));
+  if (!missing.length) return { file, status: 'kept' };
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  fs.appendFileSync(file, (text && !text.endsWith('\n') ? eol : '') + missing.map((p) => `${p} linguist-vendored${eol}`).join(''));
+  return { file, status: text ? 'updated' : 'created' };
+}
+
 // Where git looks for the pre-push hook of `dir`: shared by worktrees, honours core.hooksPath. Null outside a repo.
 export function prePushPath(dir) {
   try {
@@ -189,6 +206,7 @@ export function install(target, { factoryRoot = FACTORY_ROOT, hooks = true } = {
   target = path.resolve(target);
   if (!fs.existsSync(target)) throw new Error(`target does not exist: ${target}`);
   const report = { target, skills: [], config: null, hooks: null, prePush: null, runtime: vendorRuntime(target, factoryRoot) };
+  report.gitattributes = markVendored(target);
   report.prePush = installPrePush(target, factoryRoot);
   if (hooks) report.hooks = installHooks(target, factoryRoot);
 

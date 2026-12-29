@@ -219,7 +219,7 @@ node bin/factory.mjs install .             # after touching skills/ or hooks/: r
 node bin/factory.mjs eval [case]           # skill evals with a real agent (uses your account)
 ```
 
-Changes reach `main` through pull requests; CI runs `npm test` on Linux, macOS and Windows with Node 22 and 24. The `protected-push` guard blocks direct pushes to `main` from an agent session. Whatever is merged into `main` is the version every project gets when it installs or updates.
+Changes reach `main` through pull requests; CI runs `npm test` on Linux and Windows with Node 22 and 24, and once a day on macOS. The `protected-push` guard blocks direct pushes to `main` from an agent session. Whatever is merged into `main` is the version every project gets when it installs or updates.
 
 | Document | Contents |
 |---|---|

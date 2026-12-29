@@ -1,0 +1,37 @@
+name: macos
+
+# Apart from test.yml: GitHub cancels macOS jobs after 15 minutes when it has no free runner,
+# and that turned every change red. A cancelled job here means no runner, not a broken test.
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/macos.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      # The lane and cleanup tests make real commits in temporary repos.
+      - run: |
+          git config --global user.email "ci@example.com"
+          git config --global user.name "ci"
+          git config --global init.defaultBranch main
+      - run: npm test
+      - name: CLI smoke
+        run: |
+          node bin/factory.mjs --version
+          node bin/factory.mjs install . --json
+          git diff --exit-code -- .claude
